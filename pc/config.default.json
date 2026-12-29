@@ -1,0 +1,21 @@
+{
+  "city": "London",
+  "clock_24h": true,
+  "calendar_url": "",
+  "port": 8770,
+  "pc_address": "",
+  "buttons": [
+    { "label": "Browser",      "icon": "globe",    "open": "https://www.google.com" },
+    { "label": "Claude",       "icon": "chat",     "open": "https://claude.ai" },
+    { "label": "Files",        "icon": "folder",   "open": "explorer" },
+    { "label": "Spotify",      "icon": "music",    "open": "spotify:" },
+    { "label": "Notepad",      "icon": "note",     "open": "notepad" },
+    { "label": "Calculator",   "icon": "calc",     "open": "calc" },
+    { "label": "Screenshot",   "icon": "crop",     "keys": "win+shift+s" },
+    { "label": "Show desktop", "icon": "desktop",  "keys": "win+d" },
+    { "label": "Task view",    "icon": "windows",  "keys": "win+tab" },
+    { "label": "Settings",     "icon": "sliders",  "open": "ms-settings:" },
+    { "label": "Screen off",   "icon": "moon",     "system": "screen_off" },
+    { "label": "Lock",         "icon": "lock",     "system": "lock" }
+  ]
+}

@@ -1,0 +1,6 @@
+segno>=1.6
+icalendar>=6
+recurring-ical-events>=3
+tzdata
+pycaw>=20240210 ; sys_platform == "win32"
+winrt-Windows.Media.Control>=4!10 ; sys_platform == "win32"

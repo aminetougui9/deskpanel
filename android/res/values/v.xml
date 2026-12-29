@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="bg">#070d0c</color><color name="tile">#12211f</color>
+<style name="Panel" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/bg</item><item name="android:colorAccent">#f2a65a</item></style></resources>
