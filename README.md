@@ -62,16 +62,6 @@ DeskPanel runs in the background, with an icon next to the Windows clock. Click 
 
 After changing a file in `pc/web`, reload the panel. After changing a `.py` file, restart DeskPanel.
 
-## Bluetooth (new, needs the Android app 1.1)
-
-Use this where there is no Wi-Fi. It is slower, and it is still experimental.
-
-1. Pair the phone and the PC in their normal Bluetooth settings.
-2. In the app, scan the DeskPanel code once if you have not already.
-3. Press Back on the phone, choose **Switch to Bluetooth**, and pick the PC.
-
-The settings page on the PC shows whether Bluetooth is ready.
-
 ## Security
 
 - The phone can only trigger the buttons set up on the PC. It can't send other commands.

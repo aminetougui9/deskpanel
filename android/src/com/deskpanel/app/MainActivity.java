@@ -3,9 +3,6 @@ package com.deskpanel.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothSocket;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -27,11 +24,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /** Shows the panel served by the PC, full screen, and keeps the display on. */
 public class MainActivity extends Activity {
@@ -43,12 +35,6 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private PermissionRequest cameraRequest;
     private ValueCallback<Uri[]> picture;
-    private Bridge bridge;      // only while using Bluetooth
-
-    // Announced by bluetooth.py on the PC, which also uses these channels.
-    private static final UUID SERVICE = UUID.fromString("7d0c5a52-3f0e-4b7c-9a63-de5c9a2e1b01");
-    private static final int[] CHANNELS = {22, 23, 24};
-    private static final String BT_PERMISSION = "android.permission.BLUETOOTH_CONNECT";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -71,102 +57,14 @@ public class MainActivity extends Activity {
 
     private void open() {
         String link = prefs.getString("link", null);
-        web.loadUrl(link == null ? LOCAL + "setup.html" : base() + link.substring(link.indexOf('#')));
+        web.loadUrl(link == null ? LOCAL + "setup.html" : link);
     }
 
-    /** Where the panel is: on the PC over Wi-Fi, or behind the Bluetooth bridge. */
+    /** The panel's address on the PC, without the key. */
     private String base() {
-        String pc = prefs.getString("bluetooth", null), link = prefs.getString("link", "");
-        if (pc == null) {
-            stopBridge();
-            int hash = link.indexOf('#');
-            return hash < 0 ? "" : link.substring(0, hash);
-        }
-        if (bridge == null) {
-            try { bridge = new Bridge(new Dialer(pc)); }
-            catch (IOException e) { return "http://127.0.0.1:9/"; }     // shows "can't reach"
-        }
-        return "http://127.0.0.1:" + bridge.port() + "/";
-    }
-
-    private void stopBridge() {
-        if (bridge != null) bridge.close();
-        bridge = null;
-    }
-
-    private static class Dialer implements Bridge.Dialer {
-        private final String address;
-        Dialer(String address) { this.address = address; }
-
-        @Override public Bridge.Link dial() throws IOException {
-            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-            if (adapter == null) throw new IOException("no Bluetooth");
-            try {
-                BluetoothDevice pc = adapter.getRemoteDevice(address);
-                try { return connect(pc.createRfcommSocketToServiceRecord(SERVICE)); }
-                catch (IOException notAnnounced) {
-                    for (int channel : CHANNELS) {
-                        try {
-                            return connect((BluetoothSocket) BluetoothDevice.class
-                                .getMethod("createRfcommSocket", int.class).invoke(pc, channel));
-                        } catch (ReflectiveOperationException e) { throw notAnnounced; }
-                        catch (IOException tryNext) { }
-                    }
-                    throw notAnnounced;
-                }
-            } catch (SecurityException e) { throw new IOException("not allowed", e); }
-        }
-
-        private static Bridge.Link connect(final BluetoothSocket s) throws IOException {
-            try { s.connect(); }
-            catch (IOException e) { try { s.close(); } catch (IOException ignored) { } throw e; }
-            return new Bridge.Link() {
-                @Override public InputStream in() throws IOException { return s.getInputStream(); }
-                @Override public OutputStream out() throws IOException { return s.getOutputStream(); }
-                @Override public void close() throws IOException { s.close(); }
-            };
-        }
-    }
-
-    private void useWifi() {
-        prefs.edit().remove("bluetooth").apply();
-        open();
-    }
-
-    private void useBluetooth() {
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(BT_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {BT_PERMISSION}, 2);
-            return;
-        }
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null || !adapter.isEnabled()) {
-            say("Turn on Bluetooth", "Turn on Bluetooth on this phone, then try again.");
-            return;
-        }
-        if (prefs.getString("link", null) == null) {
-            say("Scan the code first", "Scan the pairing code on your PC once. It works without Wi-Fi. Then choose Bluetooth.");
-            return;
-        }
-        final List<BluetoothDevice> found = new ArrayList<BluetoothDevice>(adapter.getBondedDevices());
-        if (found.isEmpty()) {
-            say("Pair the PC first", "In your phone's Bluetooth settings, pair with your PC. Then try again.");
-            return;
-        }
-        String[] names = new String[found.size()];
-        for (int i = 0; i < names.length; i++) {
-            String name = found.get(i).getName();
-            names[i] = name == null ? found.get(i).getAddress() : name;
-        }
-        new AlertDialog.Builder(this).setTitle("Choose your PC")
-            .setItems(names, new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int i) {
-                stopBridge();
-                prefs.edit().putString("bluetooth", found.get(i).getAddress()).apply();
-                open();
-            } }).show();
-    }
-
-    private void say(String title, String text) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("OK", null).show();
+        String link = prefs.getString("link", "");
+        int hash = link.indexOf('#');
+        return hash < 0 ? "" : link.substring(0, hash);
     }
 
     private boolean onLocalPage() {
@@ -201,8 +99,6 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 if ("/retry".equals(u.getPath())) { open(); return true; }
-                if ("/bluetooth".equals(u.getPath())) { useBluetooth(); return true; }
-                if ("/wifi".equals(u.getPath())) { useWifi(); return true; }
                 return false;
             }
             String base = base();
@@ -210,8 +106,7 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onReceivedError(WebView v, int code, String text, String url) {
-            if (!url.startsWith(LOCAL)) web.loadUrl(LOCAL + "setup.html?offline="
-                + (prefs.contains("bluetooth") ? "bluetooth" : "wifi"));
+            if (!url.startsWith(LOCAL)) web.loadUrl(LOCAL + "setup.html?offline=1");
         }
 
         @Override public void onPageFinished(WebView v, String url) {
@@ -256,11 +151,6 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
-        if (code == 2) {
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) useBluetooth();
-            else say("Bluetooth is blocked", "Allow Nearby devices for DeskPanel in your phone's app settings.");
-            return;
-        }
         PermissionRequest r = cameraRequest;
         cameraRequest = null;
         if (r == null) return;
@@ -271,13 +161,11 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         String u = web.getUrl();
         if (u != null && u.contains("/edit")) { open(); return; }
-        final boolean bt = prefs.contains("bluetooth");
         new AlertDialog.Builder(this).setTitle("DeskPanel")
-            .setItems(new String[] {"Reload the panel", bt ? "Switch to Wi-Fi" : "Switch to Bluetooth", "Pair with a PC", "Close the app"},
+            .setItems(new String[] {"Reload the panel", "Pair with a PC", "Close the app"},
                 new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int i) {
                     if (i == 0) open();
-                    else if (i == 1) { if (bt) useWifi(); else useBluetooth(); }
-                    else if (i == 2) web.loadUrl(LOCAL + "setup.html");
+                    else if (i == 1) web.loadUrl(LOCAL + "setup.html");
                     else finish();
                 } }).show();
     }
@@ -292,5 +180,5 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { stopBridge(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }

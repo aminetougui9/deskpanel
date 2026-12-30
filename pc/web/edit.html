@@ -48,7 +48,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
 <button id="calx" hidden style="margin-top:8px">Remove the calendar</button></div><p class="onphone" style="margin-top:14px">The calendar link is private, so it can only be set on the PC.</p></section>
 <section class="onpc"><h2>Phones</h2><label class="in"><input id="pe" type="checkbox">Paired phones can change these settings</label>
 <small>From a phone you can add websites, installed apps and common keyboard shortcuts. Files, folders and other shortcuts can only be added here.</small>
-<p style="margin-top:14px">Bluetooth: <b id="bt"></b><br><a href="/pair">Pair a phone</a></p></section>
+<p style="margin-top:14px"><a href="/pair">Pair a phone</a></p></section>
 <section class="onpc"><h2>Stop DeskPanel</h2><p>It runs in the background. Stop it before copying in a new version.</p><button id="stop">Stop DeskPanel</button></section>
 </div><div id="side"><button id="turn">Show upright</button><div id="phone"><iframe id="prev" title="Preview of your panel"></iframe></div>
 <p style="margin-top:12px">Preview only: its buttons do nothing.</p></div></div>
@@ -209,7 +209,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
   addEventListener('resize', size);
   (async () => {
     try { s = await api('/api/settings'); } catch (e) { return say(e.message, true); }
-    $('pe').checked = s.phoneSettings; $('bt').textContent = s.bluetooth;
+    $('pe').checked = s.phoneSettings;
     looks(); list(); calnote(); $('h24').checked = s.clock24h; $('city').value = s.city; $('dim').value = s.dim; $('dimv').textContent = s.dim + '%';
     $('prev').onload = preview; $('prev').src = '/?preview#' + KEY; size();
     try { apps = await api('/api/apps'); } catch (e) { apps = []; }

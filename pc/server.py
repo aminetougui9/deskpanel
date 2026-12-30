@@ -12,10 +12,10 @@ if sys.stdout is None or sys.stderr is None:      # started without a window: ke
     sys.stdout = sys.stderr = open(LOG, "w" if _big else "a", encoding="utf-8", buffering=1)
     print(f"\n--- {datetime.now():%Y-%m-%d %H:%M} ---")
 
-import actions, bluetooth, tray
+import actions, tray
 from sound import Sound
 
-VERSION = 4      # phones reload themselves when this changes
+VERSION = 5      # phones reload themselves when this changes
 
 CONFIG, TOKEN = ROOT / "config.json", ROOT / "pairing-key.txt"
 PHOTO = ROOT / "background.jpg"
@@ -156,7 +156,7 @@ def load_token():
 
 
 def all_ips(cfg):
-    """This PC's addresses, likeliest first: Wi-Fi, then others such as Bluetooth."""
+    """This PC's addresses, likeliest first: Wi-Fi, then any others."""
     out = [lan_ip(cfg)]
     try:
         out += socket.gethostbyname_ex(socket.gethostname())[2]
@@ -306,8 +306,7 @@ def make_handler(cfg, feeds, sound, token, port):
                     "dim": c.get("background_dim", 40), "background": photo_id(),
                     "city": c.get("city", ""), "clock24h": c.get("clock_24h", True),
                     "calendarSet": bool(c.get("calendar_url", "").strip()),
-                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS,
-                    "bluetooth": bluetooth.status})
+                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS})
             if path not in ("/api/panel", "/api/sound", "/api/background"):
                 return self.reply(404, {"error": "not found"})
             if not self.authed():
@@ -422,7 +421,7 @@ def make_handler(cfg, feeds, sound, token, port):
             html = (ROOT / "web" / "pair.html").read_text("utf-8")
             html = html.replace("{{QR}}", svg.getvalue().decode())
             html = html.replace("{{URL}}", base + "#" + token)
-            html = html.replace("{{OTHER}}", f"<p>Phone can't connect, or using Bluetooth? Try another address of this PC: {others}</p>" if others else "")
+            html = html.replace("{{OTHER}}", f"<p>Phone can't connect? Try another address of this PC: {others}</p>" if others else "")
             self.reply(200, html.encode(), "text/html; charset=utf-8")
 
     return Handler
@@ -459,7 +458,6 @@ def main():
     print(f"\nDeskPanel is running.\nChange shortcuts and templates: http://127.0.0.1:{port}/edit\nPair a phone: {pair}\n")
     if new and "--no-browser" not in sys.argv:
         webbrowser.open(pair)
-    bluetooth.start(handler, srv)
     hide_icon = tray.start(port, lambda: threading.Thread(target=srv.shutdown, daemon=True).start())
     try:
         srv.serve_forever()
