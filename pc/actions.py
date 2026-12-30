@@ -1,5 +1,5 @@
 """Everything the panel can do to this PC. On other systems it only prints."""
-import os, sys
+import json, os, subprocess, sys, time
 
 WIN = sys.platform == "win32"
 KEYS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B, "tab": 0x09, "enter": 0x0D,
@@ -38,6 +38,34 @@ def check(b):
         parse_keys(b["keys"])
     if "system" in b and b["system"] not in ("lock", "screen_off"):
         raise ValueError(f"button '{b['label']}': system must be lock or screen_off")
+
+
+_apps = (0, [])
+
+
+def installed_apps():
+    """The app list, kept for five minutes because Windows needs a moment to make it."""
+    global _apps
+    if not _apps[1] or time.time() - _apps[0] > 300:
+        _apps = (time.time(), find_apps())
+    return _apps[1]
+
+
+def find_apps():
+    """Name and address of every app in the Start menu, for the settings page."""
+    if not WIN:
+        return [{"name": "Example App", "open": "shell:AppsFolder\\Example.App"}]
+    script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+              "ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name,AppID)")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], timeout=25,
+                             capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        found = json.loads(out.stdout.decode("utf-8-sig"))
+        return sorted(({"name": a["Name"], "open": "shell:AppsFolder\\" + a["AppID"]} for a in found),
+                      key=lambda a: a["name"].lower())
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+        print(f"Could not list your apps: {type(e).__name__}")
+        return []
 
 
 def press(codes):

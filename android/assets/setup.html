@@ -21,8 +21,8 @@ label{display:block;color:#9fb0aa;font-size:15px;margin:22px 0 8px}
 <input id="link" type="url" autocomplete="off" autocapitalize="off" spellcheck="false">
 <button id="go" class="quiet">Connect</button></main>
 <main id="off" hidden><h1>Can't reach your PC</h1>
-<p>Check that the PC is on, DeskPanel is running, and both are on the same Wi-Fi. Trying again every few seconds.</p>
-<button id="now">Try now</button><button id="again" class="quiet">Pair again</button></main>
+<p id="why">Check that the PC is on, DeskPanel is running, and both are on the same Wi-Fi. Trying again every few seconds.</p>
+<button id="now">Try now</button><button id="swap" class="quiet">Use Bluetooth instead</button><button id="again" class="quiet">Pair again</button></main>
 <script src="jsQR.js"></script><script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, stream = null, timer = null, done = false;
@@ -55,6 +55,13 @@ label{display:block;color:#9fb0aa;font-size:15px;margin:22px 0 8px}
   };
   $('now').onclick = function () { location.href = 'retry'; };
   $('again').onclick = function () { location.href = 'setup.html'; };
-  if (location.search === '?offline=1') { $('pair').hidden = true; $('off').hidden = false; setTimeout(function () { location.href = 'retry'; }, 6000); }
+  var bt = location.search === '?offline=bluetooth';
+  if (bt) {
+    $('why').textContent = 'Check that Bluetooth is on for both, the PC is paired with this phone, and DeskPanel is running. Trying again every few seconds.';
+    $('swap').textContent = 'Use Wi-Fi instead';
+  }
+  $('swap').onclick = function () { clearTimeout(again); location.href = bt ? 'wifi' : 'bluetooth'; };
+  var again;
+  if (/^\?offline=/.test(location.search)) { $('pair').hidden = true; $('off').hidden = false; again = setTimeout(function () { location.href = 'retry'; }, 6000); }
 })();
 </script></body></html>

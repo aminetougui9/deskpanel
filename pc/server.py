@@ -5,17 +5,27 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import actions
+ROOT = Path(__file__).resolve().parent
+if sys.stdout is None or sys.stderr is None:      # started without a window: keep notes in a file
+    LOG = ROOT / "deskpanel.log"
+    _big = LOG.exists() and LOG.stat().st_size > 200_000
+    sys.stdout = sys.stderr = open(LOG, "w" if _big else "a", encoding="utf-8", buffering=1)
+    print(f"\n--- {datetime.now():%Y-%m-%d %H:%M} ---")
+
+import actions, bluetooth, tray
 from sound import Sound
 
-VERSION = 2      # phones reload themselves when this changes
+VERSION = 4      # phones reload themselves when this changes
 
-ROOT = Path(__file__).resolve().parent
 CONFIG, TOKEN = ROOT / "config.json", ROOT / "pairing-key.txt"
+PHOTO = ROOT / "background.jpg"
+TEMPLATES = ("classic", "daylight", "deck", "music", "night", "photo")
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/icons.js": ("icons.js", "text/javascript; charset=utf-8"),
+    "/icon.png": ("icon.png", "image/png"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
 }
@@ -30,6 +40,21 @@ class Config:
         self.get()
         if not self.data:
             sys.exit("config.json could not be read. Fix it and start again.")
+
+    def save(self, changes):
+        """Called by the settings page. Keeps every setting it does not mention."""
+        data = {**self.get(), **changes}
+        for b in data["buttons"]:
+            actions.check(b)
+        text = json.dumps(data, indent=2, ensure_ascii=False)
+        with self.lock:
+            if CONFIG.exists():
+                shutil.copy(CONFIG, ROOT / "config.backup.json")
+            tmp = ROOT / "config.new.json"
+            tmp.write_text(text, "utf-8")
+            os.replace(tmp, CONFIG)
+            self.mtime = None
+        self.get()
 
     def get(self):
         with self.lock:
@@ -130,6 +155,71 @@ def load_token():
     return t, True
 
 
+def all_ips(cfg):
+    """This PC's addresses, likeliest first: Wi-Fi, then others such as Bluetooth."""
+    out = [lan_ip(cfg)]
+    try:
+        out += socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        pass
+    return [ip for ip in dict.fromkeys(out) if not ip.startswith(("127.", "169.254."))] or out[:1]
+
+
+def clean_settings(msg):
+    """Checks what the settings page sent and keeps only what we know."""
+    out = {}
+    if not isinstance(msg["buttons"], list) or not 1 <= len(msg["buttons"]) <= 40:
+        raise ValueError("Keep between 1 and 40 shortcuts")
+    out["buttons"] = [clean_button(b) for b in msg["buttons"]]
+    if msg["template"] not in TEMPLATES:
+        raise ValueError("Unknown template")
+    out["template"] = msg["template"]
+    out["background_dim"] = max(0, min(80, int(msg["dim"])))
+    out["city"] = str(msg["city"]).strip()[:80]
+    out["clock_24h"] = bool(msg["clock24h"])
+    link = msg.get("calendar")          # None means: leave it as it is
+    if link is not None:
+        link = str(link).strip()
+        if link and not link.startswith(("https://", "webcal://")):
+            raise ValueError("The calendar link must start with https://")
+        out["calendar_url"] = link
+    return out
+
+
+# Shortcuts a phone may add. Others could be combined to run anything, so they are PC only.
+PHONE_KEYS = [["Copy", "ctrl+c"], ["Paste", "ctrl+v"], ["Cut", "ctrl+x"], ["Undo", "ctrl+z"], ["Save", "ctrl+s"],
+              ["Select all", "ctrl+a"], ["Switch window", "alt+tab"], ["Close tab", "ctrl+w"], ["New tab", "ctrl+t"],
+              ["Next slide", "right"], ["Previous slide", "left"], ["Start slideshow", "f5"], ["Leave slideshow", "esc"],
+              ["Show desktop", "win+d"], ["Task view", "win+tab"], ["Screenshot", "win+shift+s"]]
+
+
+def does(b):
+    return next((k, b[k]) for k in ("open", "keys", "system") if k in b)
+
+
+def check_phone_button(b, existing):
+    """A phone may keep what the PC already allows, and add only harmless things."""
+    kind, value = does(b)
+    if (kind, value) in [does(x) for x in existing] or kind == "system":
+        return
+    if kind == "keys" and value in [k for _, k in PHONE_KEYS]:
+        return
+    if kind == "open" and (value.startswith(("https://", "http://"))
+                           or value in [a["open"] for a in actions.installed_apps()]):
+        return
+    raise ValueError(f"Set up '{b['label']}' on the PC instead")
+
+
+def clean_button(b):
+    kind = next(k for k in ("open", "keys", "system") if k in b)
+    out = {"label": str(b["label"]).strip()[:24], "icon": str(b.get("icon", "app"))[:16],
+           kind: str(b[kind]).strip().strip('"')}
+    if not out["label"] or not out[kind]:
+        raise ValueError("Every shortcut needs a name and something to do")
+    actions.check(out)
+    return out
+
+
 def lan_ip(cfg):
     if cfg.get("pc_address"):
         return cfg["pc_address"]
@@ -139,6 +229,10 @@ def lan_ip(cfg):
             return s.getsockname()[0]
         except OSError:
             return "127.0.0.1"
+
+
+def photo_id():
+    return str(PHOTO.stat().st_mtime_ns) if PHOTO.exists() else ""
 
 
 def host_ok(header):
@@ -152,6 +246,8 @@ def host_ok(header):
 
 
 def make_handler(cfg, feeds, sound, token, port):
+    edit_key = secrets.token_urlsafe(18)    # new each start, only ever given to this PC
+
     class Handler(BaseHTTPRequestHandler):
         timeout = 20
 
@@ -163,7 +259,7 @@ def make_handler(cfg, feeds, sound, token, port):
                 body = json.dumps(body).encode()
             self.send_response(code)
             for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))),
-                         ("Cache-Control", "no-store"), ("X-Frame-Options", "DENY"),
+                         ("Cache-Control", "no-store"), ("X-Frame-Options", "SAMEORIGIN"),
                          ("Referrer-Policy", "no-referrer"),
                          ("X-Content-Type-Options", "nosniff")):
                 self.send_header(k, v)
@@ -174,6 +270,18 @@ def make_handler(cfg, feeds, sound, token, port):
             got = self.headers.get("X-Panel-Key", "").encode("utf-8", "replace")
             return hmac.compare_digest(got, token.encode())
 
+        def on_this_pc(self):
+            """The settings page can decide what buttons run, so phones may not use it."""
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            return self.client_address[0] == "127.0.0.1" and host in ("127.0.0.1", "localhost")
+
+        def can_edit(self):
+            got = self.headers.get("X-Edit-Key", "").encode("utf-8", "replace")
+            return self.on_this_pc() and hmac.compare_digest(got, edit_key.encode())
+
+        def phone_can_edit(self):
+            return self.authed() and cfg.get().get("phone_settings", True)
+
         def do_GET(self):
             path = self.path.split("?")[0]
             if not host_ok(self.headers.get("Host")):
@@ -181,17 +289,40 @@ def make_handler(cfg, feeds, sound, token, port):
             if path in STATIC:
                 name, kind = STATIC[path]
                 return self.reply(200, (ROOT / "web" / name).read_bytes(), kind)
-            if path == "/pair" and self.client_address[0] == "127.0.0.1":
+            if path == "/edit":
+                return self.edit()
+            if path == "/pair" and self.on_this_pc():
                 return self.pair()
-            if path not in ("/api/panel", "/api/sound"):
+            if path in ("/api/settings", "/api/apps"):
+                pc = self.can_edit()
+                if not pc and not self.phone_can_edit():
+                    return self.reply(403, {"error": "This phone can't change settings. Pair it again, "
+                                            "or allow phones in the settings on your PC."})
+                if path == "/api/apps":
+                    return self.reply(200, actions.installed_apps())
+                c = cfg.get()
+                return self.reply(200, {
+                    "buttons": c["buttons"], "template": c.get("template", "classic"),
+                    "dim": c.get("background_dim", 40), "background": photo_id(),
+                    "city": c.get("city", ""), "clock24h": c.get("clock_24h", True),
+                    "calendarSet": bool(c.get("calendar_url", "").strip()),
+                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS,
+                    "bluetooth": bluetooth.status})
+            if path not in ("/api/panel", "/api/sound", "/api/background"):
                 return self.reply(404, {"error": "not found"})
             if not self.authed():
                 return self.reply(401, {"error": "not paired"})
             if path == "/api/sound":
                 return self.reply(200, sound.state())
+            if path == "/api/background":
+                if not PHOTO.exists():
+                    return self.reply(404, {"error": "no picture"})
+                return self.reply(200, PHOTO.read_bytes(), "image/jpeg")
             c = cfg.get()
+            look = c.get("template", "classic")
             self.reply(200, {
-                "version": VERSION,
+                "version": VERSION, "canEdit": c.get("phone_settings", True), "template": look if look in TEMPLATES else "classic",
+                "dim": c.get("background_dim", 40), "background": photo_id(),
                 "buttons": [{"label": b["label"], "icon": b.get("icon", "app"), "id": i}
                             for i, b in enumerate(c["buttons"])],
                 "weather": feeds.weather, "events": feeds.events,
@@ -201,6 +332,8 @@ def make_handler(cfg, feeds, sound, token, port):
         def do_POST(self):
             if not host_ok(self.headers.get("Host")):
                 return self.reply(403, {"error": "host"})
+            if self.path in ("/api/save", "/api/try", "/api/picture", "/api/stop"):
+                return self.change()
             if not self.authed():
                 return self.reply(401, {"error": "not paired"})
             # The phone only names an action. What it does lives on this PC.
@@ -228,15 +361,68 @@ def make_handler(cfg, feeds, sound, token, port):
                 return self.reply(500, {"error": "Your PC couldn't open that"})
             self.reply(200, {"ok": True})
 
+        def change(self):
+            """Requests from the settings page, on this PC or on a paired phone."""
+            pc = self.can_edit()
+            if not pc and (self.path == "/api/stop" or not self.phone_can_edit()):
+                return self.reply(403, {"error": "Reload this page and try again"})
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                if not 0 < n <= 8_000_000:
+                    self.close_connection = True
+                    raise ValueError("That is too large")
+                raw = self.rfile.read(n)
+                if self.path == "/api/picture":
+                    if raw[:3] != b"\xff\xd8\xff":
+                        raise ValueError("That picture could not be used")
+                    PHOTO.write_bytes(raw)
+                    return self.reply(200, {"background": photo_id()})
+                msg = json.loads(raw)
+                if self.path == "/api/stop":
+                    self.reply(200, {"ok": True})
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    return
+                if self.path == "/api/try":
+                    b = clean_button(msg)
+                    if not pc:
+                        check_phone_button(b, cfg.get()["buttons"])
+                    actions.run(b)
+                else:
+                    new = clean_settings(msg)
+                    if pc:
+                        new["phone_settings"] = bool(msg.get("phoneSettings", True))
+                    else:
+                        new.pop("calendar_url", None)       # private: only set on the PC
+                        for b in new["buttons"]:
+                            check_phone_button(b, cfg.get()["buttons"])
+                    cfg.save(new)
+            except OSError as e:
+                print(f"Settings page: {e}")
+                return self.reply(500, {"error": "Windows couldn't do that. Check the app, address or path."})
+            except (ValueError, KeyError, TypeError, StopIteration) as e:
+                return self.reply(400, {"error": str(e) or "Something is missing"})
+            self.reply(200, {"ok": True})
+
+        def edit(self):
+            html = (ROOT / "web" / "edit.html").read_text("utf-8")
+            pc = self.on_this_pc()      # a phone gets the same page without the keys
+            html = html.replace("{{EDIT}}", edit_key if pc else "").replace("{{KEY}}", token if pc else "")
+            self.reply(200, html.encode(), "text/html; charset=utf-8")
+
         def pair(self):
             import segno
-            base = f"http://{lan_ip(cfg.get())}:{port}/"
+            ips = all_ips(cfg.get())
+            want = self.path.partition("?ip=")[2]
+            ip = want if want in ips else ips[0]
+            base = f"http://{ip}:{port}/"
+            others = " ".join(f'<a href="/pair?ip={i}">{i}</a>' for i in ips if i != ip)
             svg = io.BytesIO()
             segno.make(base + "#" + token).save(svg, kind="svg", scale=7, border=3,
                                                  light="white", xmldecl=False)
             html = (ROOT / "web" / "pair.html").read_text("utf-8")
             html = html.replace("{{QR}}", svg.getvalue().decode())
             html = html.replace("{{URL}}", base + "#" + token)
+            html = html.replace("{{OTHER}}", f"<p>Phone can't connect, or using Bluetooth? Try another address of this PC: {others}</p>" if others else "")
             self.reply(200, html.encode(), "text/html; charset=utf-8")
 
     return Handler
@@ -247,22 +433,39 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = sys.platform != "win32"   # on Windows it allows two copies
 
 
+def already_running(port):
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                f"http://127.0.0.1:{port}/", timeout=4) as r:
+            return b"<title>DeskPanel</title>" in r.read(5000)
+    except OSError:
+        return False
+
+
 def main():
     cfg = Config()
     port = int(cfg.data.get("port", 8770))
     token, new = load_token()
     try:
-        srv = Server(("0.0.0.0", port), make_handler(cfg, Feeds(cfg), Sound(), token, port))
+        handler = make_handler(cfg, Feeds(cfg), Sound(), token, port)
+        srv = Server(("0.0.0.0", port), handler)
     except OSError:
-        sys.exit(f"Port {port} is busy. DeskPanel may already be running.")
+        if already_running(port):       # opening it twice shows the settings
+            print("DeskPanel is already running, opening its settings")
+            webbrowser.open(f"http://127.0.0.1:{port}/edit")
+            return
+        sys.exit(f"Another program is using port {port}. Change \"port\" in config.json.")
     pair = f"http://127.0.0.1:{port}/pair"
-    print(f"\nDeskPanel is running. Keep this window open.\nPair a phone: {pair}\n")
+    print(f"\nDeskPanel is running.\nChange shortcuts and templates: http://127.0.0.1:{port}/edit\nPair a phone: {pair}\n")
     if new and "--no-browser" not in sys.argv:
         webbrowser.open(pair)
+    bluetooth.start(handler, srv)
+    hide_icon = tray.start(port, lambda: threading.Thread(target=srv.shutdown, daemon=True).start())
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    hide_icon()
 
 
 if __name__ == "__main__":

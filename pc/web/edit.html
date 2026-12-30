@@ -1,0 +1,219 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeskPanel settings</title><link rel="icon" href="/icon.svg">
+<style>
+:root{--bg:#f3f2ec;--card:#fff;--ink:#12211f;--soft:#55655f;--line:#c9c8be;--go:#0f5c50}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+header{padding:28px 32px 8px}h1{margin:0;font-size:30px;font-weight:600}h2{font-size:20px;font-weight:600;margin:0 0 12px}
+#page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;padding:16px 32px 110px;max-width:1360px}
+section{margin-bottom:36px}p{margin:0 0 12px;color:var(--soft)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--go);border-color:var(--go);color:#fff}
+:focus-visible{outline:3px solid #e39a45;outline-offset:1px}
+input[type=text],input[type=password],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 5px}label.in{font-weight:400;display:inline-flex;gap:7px;align-items:center;margin:0 14px 0 0}
+small{color:var(--soft);display:block;margin-top:5px;font-size:14px}
+#looks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#looks button{padding:0 0 9px;text-align:left;overflow:hidden}#looks button span{padding:0 11px;display:block}
+#looks button[aria-pressed=true]{outline:3px solid var(--go);outline-offset:-1px}
+.sw{height:52px;margin-bottom:8px;display:grid;gap:4px;padding:8px}.sw i{border-radius:3px}
+ol{list-style:none;margin:0 0 12px;padding:0;border-top:1px solid var(--line)}
+li{border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0}.row div{flex:1;min-width:0}
+.row em{display:block;font-style:normal;color:var(--soft);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row button{padding:6px 10px}svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.emoji{font-style:normal;font-size:21px;line-height:24px;display:block;width:24px;text-align:center}
+.form{padding:4px 0 20px}.icons{display:flex;flex-wrap:wrap;gap:5px}.icons button{padding:8px}.icons button[aria-pressed=true]{background:var(--ink);color:#fff}
+.form .end{display:flex;gap:8px;margin-top:16px}
+#side{position:sticky;top:20px;align-self:start}#phone{border:9px solid #1b1b1d;border-radius:26px;overflow:hidden;background:#000}
+#phone.tall{width:58%;margin:0 auto}iframe{border:0;display:block;transform-origin:0 0}
+#turn{margin-bottom:12px}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:14px 32px;display:flex;gap:16px;align-items:center}
+#msg.bad{color:#a32b16;font-weight:600}
+header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onpc,body:not(.phone) .onphone{display:none}
+@media(max-width:900px){header{padding:18px 18px 4px}#page{padding:12px 18px 110px;gap:24px}footer{padding:12px 18px}h1{font-size:26px}.row{gap:6px}.row button{min-width:42px;min-height:42px}#looks{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}#page{grid-template-columns:minmax(0,1fr)}#side{position:static;order:-1;min-width:0}}
+</style></head><body>
+<header><a id="back" class="onphone" href="/">Back to the panel</a><h1>DeskPanel settings</h1></header>
+<div id="page"><div>
+<section><h2>Template</h2><div id="looks"></div>
+<div id="pic" hidden><label for="file">Background picture</label><input id="file" type="file" accept="image/*">
+<small>It stays on this PC and is only sent to your paired phones.</small>
+<label for="dim">Darken the picture: <output id="dimv"></output></label><input id="dim" type="range" min="0" max="80" step="5" style="width:100%"></div></section>
+<section><h2>Shortcuts</h2><ol id="list"></ol><button id="add">Add a shortcut</button></section>
+<section><h2>Clock, weather and calendar</h2>
+<label class="in"><input id="h24" type="checkbox">24-hour clock</label>
+<label for="city">City for the weather</label><input id="city" type="text">
+<div class="onpc"><label for="cal">Calendar link</label><input id="cal" type="password" autocomplete="off"><small id="calnote"></small>
+<button id="calx" hidden style="margin-top:8px">Remove the calendar</button></div><p class="onphone" style="margin-top:14px">The calendar link is private, so it can only be set on the PC.</p></section>
+<section class="onpc"><h2>Phones</h2><label class="in"><input id="pe" type="checkbox">Paired phones can change these settings</label>
+<small>From a phone you can add websites, installed apps and common keyboard shortcuts. Files, folders and other shortcuts can only be added here.</small>
+<p style="margin-top:14px">Bluetooth: <b id="bt"></b><br><a href="/pair">Pair a phone</a></p></section>
+<section class="onpc"><h2>Stop DeskPanel</h2><p>It runs in the background. Stop it before copying in a new version.</p><button id="stop">Stop DeskPanel</button></section>
+</div><div id="side"><button id="turn">Show upright</button><div id="phone"><iframe id="prev" title="Preview of your panel"></iframe></div>
+<p style="margin-top:12px">Preview only: its buttons do nothing.</p></div></div>
+<footer><button id="save" class="go" disabled>Save</button><span id="msg" role="status">No changes yet</span></footer>
+<datalist id="apps"></datalist>
+<script src="/icons.js"></script><script>
+(function () {
+  'use strict';
+  const EDIT = '{{EDIT}}', PHONE = !EDIT, $ = id => document.getElementById(id);
+  let KEY = '{{KEY}}';
+  if (PHONE) {
+    KEY = location.hash.slice(1); if (KEY.length < 20) try { KEY = localStorage.getItem('key') || ''; } catch (e) {}
+    document.body.classList.add('phone');
+    $('back').href = location.hash.length > 20 ? '/' + location.hash : '/';
+  }
+  // name, title, background, tile, accent, columns
+  const LOOKS = [['classic', 'Classic', '#070d0c', '#24413c', '#f2a65a', '1fr 2fr'], ['daylight', 'Daylight', '#dfe7ea', '#fff', '#0b5f8a', '2fr 1fr'],
+    ['deck', 'Button deck', '#101114', '#1f5fa8', '#a63d2f', '1fr 1fr 1fr'], ['music', 'Music', '#1d0f14', '#57343f', '#ff8f70', '1fr 3fr'],
+    ['night', 'Night clock', '#000', '#33200f', '#c98a4b', '1fr'], ['photo', 'Your photo', 'linear-gradient(160deg,#5d8fb0,#d8a878 60%,#4a5a48)', '#0a0e1299', '#fff', '1fr 2fr']];
+  const KEYS = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('').concat(['f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12',
+    'tab','enter','esc','space','left','up','right','down','delete','home','end','pageup','pagedown','printscreen']);
+  let s = null, open = -1, dirty = false, cal = null, tall = false, apps = [];
+
+  async function api(path, body, raw) {
+    const o = { headers: PHONE ? { 'X-Panel-Key': KEY } : { 'X-Edit-Key': EDIT } };
+    if (body !== undefined) { o.method = 'POST'; o.body = raw ? body : JSON.stringify(body); }
+    let r; try { r = await fetch(path, o); } catch (e) { throw Error('DeskPanel is not running. Start it, then reload this page.'); }
+    const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
+  }
+  function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+  function changed() { dirty = true; $('save').disabled = false; say('Not saved yet'); preview(); }
+  function preview() {
+    const w = $('prev').contentWindow;
+    if (w && w.showDraft) w.showDraft({ buttons: s.buttons, template: s.template, dim: s.dim, clock24h: s.clock24h, background: s.background });
+  }
+  function size() {
+    const W = tall ? 412 : 860, H = tall ? 800 : 412, f = $('prev'); $('phone').className = tall ? 'tall' : '';
+    const k = $('phone').clientWidth / W; f.style.width = W + 'px'; f.style.height = H + 'px';
+    f.style.transform = 'scale(' + k + ')'; $('phone').style.height = H * k + 18 + 'px';
+  }
+  function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+
+  function looks() {
+    $('looks').replaceChildren(...LOOKS.map(([id, name, bg, tile, sun, cols]) => {
+      const sw = el('div', { className: 'sw' }); sw.style.background = bg; sw.style.gridTemplateColumns = cols;
+      cols.split(' ').forEach((c, i) => { const b = el('i'); b.style.background = i % 2 ? tile : sun; sw.append(b); });
+      const b = el('button', { type: 'button', onclick() { s.template = id; looks(); changed(); } }, sw, el('span', { textContent: name }));
+      b.setAttribute('aria-pressed', s.template === id); return b;
+    }));
+    $('pic').hidden = s.template !== 'photo';
+  }
+  const kind = b => 'keys' in b ? 'keys' : 'system' in b ? 'system' : 'open';
+  function what(b) {
+    if (kind(b) === 'keys') return 'Press ' + b.keys;
+    if (kind(b) === 'system') return b.system === 'lock' ? 'Lock the PC' : 'Turn the screen off';
+    const a = apps.find(a => a.open === b.open); return 'Open ' + (a ? a.name : b.open);
+  }
+  function list() {
+    $('list').replaceChildren(...s.buttons.map((b, i) => {
+      const icon = el('span'); icon.innerHTML = iconHTML(b.icon);
+      const move = (d, t, n) => { const m = el('button', { textContent: t, disabled: i + d < 0 || i + d >= s.buttons.length, onclick() {
+        s.buttons.splice(i + d, 0, s.buttons.splice(i, 1)[0]); open = -1; list(); changed(); } }); m.setAttribute('aria-label', n + ' ' + b.label); return m; };
+      const name = el('strong', { textContent: b.label || 'New shortcut' }), does = el('em', { textContent: what(b) });
+      const li = el('li', {}, el('div', { className: 'row' }, icon, el('div', {}, name, does), move(-1, '↑', 'Move up'), move(1, '↓', 'Move down'),
+        el('button', { textContent: open === i ? 'Close' : 'Edit', onclick() { open = open === i ? -1 : i; list(); } })));
+      if (open === i) li.append(form(b, i, () => { icon.innerHTML = iconHTML(b.icon); name.textContent = b.label || 'New shortcut'; does.textContent = what(b); changed(); }));
+      return li;
+    }));
+  }
+  function field(title, input, note) { const l = el('label', { textContent: title }); input.id = 'f' + Math.random().toString(36).slice(2); l.htmlFor = input.id;
+    return el('div', {}, l, input, ...(note ? [el('small', { textContent: note })] : [])); }
+  function form(b, i, done) {
+    const f = el('div', { className: 'form' }), box = el('div');
+    const label = el('input', { type: 'text', maxLength: 24, value: b.label, oninput() { b.label = label.value; done(); } });
+    const set = (k, v) => { delete b.open; delete b.keys; delete b.system; b[k] = v; done(); };
+    const type = el('select', { onchange() { const t = type.value;
+      if (t === 'keep') { set(kept.k, kept.v); return inner(); }
+      set(t === 'site' ? 'open' : t === 'app' ? 'open' : t, t === 'site' ? 'https://' : t === 'keys' ? 'ctrl+c' : t === 'system' ? 'lock' : ''); inner(); } });
+    const preset = k => s.phoneKeys.some(p => p[1] === k);
+    // On a phone, something only the PC may set up can be kept but not edited.
+    const kept = PHONE && (kind(b) === 'keys' ? !preset(b.keys) : kind(b) === 'open' && !/^https?:/.test(b.open) && !apps.some(a => a.open === b.open)) && b.open !== ''
+      ? { k: kind(b), v: b[kind(b)] } : null;
+    (kept ? [['keep', what(b)]] : []).concat([['site', 'Open a website'], ['app', PHONE ? 'Open an app' : 'Open an app, file or folder'], ['keys', 'Press a keyboard shortcut'], ['system', 'Lock the PC or turn the screen off']])
+      .forEach(([v, t]) => type.append(el('option', { value: v, textContent: t })));
+    type.value = kept ? 'keep' : kind(b) !== 'open' ? kind(b) : /^https?:/.test(b.open) ? 'site' : 'app';
+    function inner() {
+      box.replaceChildren();
+      if (type.value === 'site') { const u = el('input', { type: 'text', value: b.open, oninput() { set('open', u.value.trim()); } }); box.append(field('Web address', u)); }
+      if (type.value === 'app') {
+        const p = el('select', { onchange() { if (!p.value) return; if (!b.label) label.value = b.label = p.selectedOptions[0].textContent.slice(0, 24); t.value = p.value; set('open', p.value); } }, el('option', { value: '', textContent: apps.length ? 'Choose an installed app' : 'No app list yet, reopen this in a moment' }));
+        apps.forEach(a => p.append(el('option', { value: a.open, textContent: a.name }))); if (apps.some(a => a.open === b.open)) p.value = b.open;
+        const t = el('input', { type: 'text', value: b.open, oninput() { set('open', t.value.trim()); } });
+        box.append(field('App', p)); if (!PHONE) box.append(field('Or a file or folder', t, 'In File Explorer, right-click the file or folder, choose Copy as path (Copier en tant que chemin d’accès), and paste it here.'));
+      }
+      if (type.value === 'keys' && PHONE) {
+        const k = el('select', { onchange() { set('keys', k.value); } }); s.phoneKeys.forEach(([n, v]) => k.append(el('option', { value: v, textContent: n + ' (' + v + ')' })));
+        k.value = b.keys; box.append(field('Shortcut', k, 'You can set up other key combinations on the PC.'));
+      } else if (type.value === 'keys') {
+        const parts = b.keys.split('+'), row = el('div', { style: 'margin-top:14px' });
+        const key = el('select'); KEYS.forEach(k => key.append(el('option', { value: k, textContent: k.length === 1 ? k.toUpperCase() : k })));
+        key.value = parts[parts.length - 1];
+        const mods = ['ctrl', 'shift', 'alt', 'win'].map(m => { const c = el('input', { type: 'checkbox', checked: parts.includes(m) }); c.dataset.m = m; row.append(el('label', { className: 'in' }, c, m[0].toUpperCase() + m.slice(1))); return c; });
+        const upd = () => set('keys', mods.filter(c => c.checked).map(c => c.dataset.m).concat(key.value).join('+'));
+        mods.forEach(c => c.onchange = upd); key.onchange = upd; box.append(row, field('Key', key));
+      }
+      if (type.value === 'system') { const y = el('select', { onchange() { set('system', y.value); } }, el('option', { value: 'lock', textContent: 'Lock the PC' }), el('option', { value: 'screen_off', textContent: 'Turn the screen off' })); y.value = b.system; box.append(field('Action', y)); }
+    }
+    inner();
+    const icons = el('div', { className: 'icons' });
+    const emoji = el('input', { type: 'text', maxLength: 12, value: ICON_NAMES.includes(b.icon) ? '' : b.icon || '', oninput() { b.icon = emoji.value.trim() || 'app'; paint(); done(); } });
+    function paint() { icons.replaceChildren(...ICON_NAMES.map(n => { const x = el('button', { type: 'button', title: n, onclick() { b.icon = n; emoji.value = ''; paint(); done(); } }); x.innerHTML = iconHTML(n); x.setAttribute('aria-label', n + ' icon'); x.setAttribute('aria-pressed', b.icon === n); return x; })); }
+    paint();
+    const note = el('small');
+    const tryit = el('button', { textContent: 'Try it now', async onclick() { try { await api('/api/try', b); note.textContent = 'Sent to Windows.'; } catch (e) { note.textContent = e.message; } } });
+    const del = el('button', { textContent: 'Delete', disabled: s.buttons.length < 2, onclick() { s.buttons.splice(i, 1); open = -1; list(); changed(); } });
+    f.append(field('Name', label), field('What it does', type), box, el('label', { textContent: 'Icon' }), icons, field('Or an emoji', emoji, PHONE ? '' : 'Press Windows + . to choose one.'), el('div', { className: 'end' }, tryit, del), note);
+    return f;
+  }
+  function calnote() {
+    const set = cal === null ? s.calendarSet : !!cal; $('calx').hidden = !set;
+    $('cal').placeholder = s.calendarSet && cal === null ? 'Saved and hidden' : '';
+    $('calnote').textContent = 'In Google Calendar: Settings, your calendar, Integrate calendar, Secret address in iCal format. Keep it private.';
+  }
+  $('add').onclick = () => { s.buttons.push({ label: '', icon: 'app', open: 'https://' }); open = s.buttons.length - 1; list(); changed(); $('list').lastChild.scrollIntoView({ block: 'center' }); $('list').lastChild.querySelector('input').focus(); };
+  $('h24').onchange = e => { s.clock24h = e.target.checked; changed(); };
+  $('pe').onchange = e => { s.phoneSettings = e.target.checked; changed(); };
+  $('city').oninput = e => { s.city = e.target.value; changed(); };
+  $('cal').oninput = e => { cal = e.target.value.trim() || null; calnote(); changed(); };
+  $('calx').onclick = () => { cal = ''; $('cal').value = ''; calnote(); changed(); };
+  $('dim').oninput = e => { s.dim = +e.target.value; $('dimv').textContent = s.dim + '%'; changed(); };
+  $('turn').onclick = () => { tall = !tall; $('turn').textContent = tall ? 'Show sideways' : 'Show upright'; size(); };
+  $('file').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return; say('Preparing your picture…');
+    try {
+      const img = await createImageBitmap(file).catch(() => { throw Error('That picture could not be opened. Try a JPG or PNG.'); });
+      const k = Math.min(1, 2400 / Math.max(img.width, img.height)), c = el('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+      const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+      s.background = (await api('/api/picture', blob, true)).background; changed();
+    } catch (err) { say(err.message, true); }
+  };
+  $('save').onclick = async () => {
+    $('save').disabled = true; say('Saving…');
+    try {
+      const n = s.buttons.findIndex(b => !b.label.trim() || !b[kind(b)] || b.open === 'https://');
+      if (n >= 0) { open = n; list(); $('list').children[n].scrollIntoView({ block: 'center' }); throw Error('This shortcut needs a name and something to do.'); }
+      if (s.template === 'photo' && !s.background) throw Error('Choose a background picture first.');
+      await api('/api/save', { buttons: s.buttons, template: s.template, dim: s.dim, city: s.city, clock24h: s.clock24h, calendar: cal, phoneSettings: s.phoneSettings });
+      if (cal !== null) { s.calendarSet = !!cal; cal = null; $('cal').value = ''; calnote(); }
+      dirty = false; say(PHONE ? 'Saved.' : 'Saved. Your phone updates within about 10 seconds.');
+    } catch (e) { say(e.message, true); $('save').disabled = false; }
+  };
+  $('stop').onclick = async () => {
+    if (dirty) return say('Save your changes first, or reload this page to drop them.', true);
+    try { await api('/api/stop', {}); $('stop').disabled = true; $('prev').src = 'about:blank'; say('Stopped. Open DeskPanel from your desktop to start it again, then reload this page.'); } catch (e) { say(e.message, true); }
+  };
+  addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+  addEventListener('resize', size);
+  (async () => {
+    try { s = await api('/api/settings'); } catch (e) { return say(e.message, true); }
+    $('pe').checked = s.phoneSettings; $('bt').textContent = s.bluetooth;
+    looks(); list(); calnote(); $('h24').checked = s.clock24h; $('city').value = s.city; $('dim').value = s.dim; $('dimv').textContent = s.dim + '%';
+    $('prev').onload = preview; $('prev').src = '/?preview#' + KEY; size();
+    try { apps = await api('/api/apps'); } catch (e) { apps = []; }
+    if (!/^(text|password)$/.test(document.activeElement.type || '')) list();
+  })();
+})();
+</script></body></html>

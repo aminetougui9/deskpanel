@@ -4,7 +4,9 @@ Turn a spare Android phone into a touch panel for your Windows PC, over your own
 
 ![The panel in landscape, with sample data](docs/panel-landscape.png)
 
-- 12 shortcut buttons that open apps and websites, press key combinations, or lock the PC
+- Your own shortcuts: open apps, websites, files and folders, press key combinations, or lock the PC
+- Six templates, including one with your own background picture
+- A settings page, so there is no code to edit
 - Song title, playback controls and a volume slider
 - Clock, weather and your next calendar events
 - An Android app that runs full screen and keeps the display on, or any phone browser
@@ -32,23 +34,50 @@ The phone and the PC must be on the same Wi-Fi.
 
 ## Make it yours
 
-The first start creates `pc/config.json`. Edit it with Notepad, and the phone updates within about 10 seconds.
+Double-click **Settings** in the `pc` folder, or open `http://127.0.0.1:8770/edit` on the PC. You can:
 
-| Setting | What it does |
+- Add, edit, reorder and delete shortcuts. Each one can open a website, app, file or folder, press a keyboard shortcut, lock the PC or turn its screen off.
+- Choose one of six templates: Classic, Daylight, Button deck, Music, Night clock, or your own photo.
+- Set your city, clock format and calendar link.
+
+The phone updates within about 10 seconds.
+
+You can also open the settings from a paired phone with the gear button. A phone can add websites, installed apps and common keyboard shortcuts. Files, folders, other key combinations and the calendar link can only be set on the PC. To keep phones out of the settings, untick **Paired phones can change these settings** on the PC.
+
+DeskPanel runs in the background, with an icon next to the Windows clock. Click it for the settings, or right-click it to pair a phone or stop DeskPanel. If something goes wrong, look in `deskpanel.log`.
+
+![The settings page](docs/settings.png)
+
+![The six templates](docs/templates.png)
+
+## Change the code
+
+| To change | Edit |
 | --- | --- |
-| `open` | Opens a website, app, file or folder. Write paths with `/`, like `C:/Users/me/Documents` |
-| `keys` | Presses a shortcut, such as `ctrl+shift+m` |
-| `system` | `lock` or `screen_off` |
-| `icon` | globe, chat, folder, music, note, calc, crop, desktop, windows, sliders, moon, lock or app |
-| `city` | The city for the weather |
-| `calendar_url` | A private iCal link, such as Google Calendar's "Secret address in iCal format" |
-| `pc_address` | Your PC's Wi-Fi address, only if the pairing code shows the wrong one |
+| Colors, sizes, templates | `pc/web/style.css` (each template is one block) |
+| Icons | `pc/web/icons.js` |
+| What the panel shows | `pc/web/index.html` and `pc/web/app.js` |
+| What a shortcut can do | `pc/actions.py` |
+| Weather, calendar, connections | `pc/server.py` |
+
+After changing a file in `pc/web`, reload the panel. After changing a `.py` file, restart DeskPanel.
+
+## Bluetooth (new, needs the Android app 1.1)
+
+Use this where there is no Wi-Fi. It is slower, and it is still experimental.
+
+1. Pair the phone and the PC in their normal Bluetooth settings.
+2. In the app, scan the DeskPanel code once if you have not already.
+3. Press Back on the phone, choose **Switch to Bluetooth**, and pick the PC.
+
+The settings page on the PC shows whether Bluetooth is ready.
 
 ## Security
 
 - The phone can only trigger the buttons set up on the PC. It can't send other commands.
+- A paired phone can change the settings within the limits above. You can turn that off on the PC.
 - Every request needs the key from the pairing code.
-- **Traffic is not encrypted.** Someone on the same Wi-Fi could capture the key, so use it only on a network you trust.
+- **Wi-Fi traffic is not encrypted.** Someone on the same Wi-Fi could capture the key, so use it only on a network you trust.
 - Never share `config.json` (it can contain your calendar link) or `pairing-key.txt`. To unpair every phone, delete `pairing-key.txt` and restart.
 - Weather comes from [Open-Meteo](https://open-meteo.com), which receives your city.
 

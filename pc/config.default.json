@@ -1,4 +1,6 @@
 {
+  "template": "classic",
+  "background_dim": 40,
   "city": "London",
   "clock_24h": true,
   "calendar_url": "",

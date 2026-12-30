@@ -1,36 +1,28 @@
 (function () {
   'use strict';
   // Written in plain older JavaScript so it also runs on old phones.
-  var P = {
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>',
-    chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
-    music: '<circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V6l10-2v12"/>',
-    note: '<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',
-    calc: '<path d="M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
-    crop: '<path d="M7 2v15h15M2 7h15v15"/>', desktop: '<path d="M3 4h18v12H3zM8 20h8M12 16v4"/>',
-    windows: '<path d="M3 7h12v10H3zM8 7V4h13v10h-6"/>',
-    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-    moon: '<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
-    lock: '<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', app: '<path d="M4 4h16v16H4zM4 9h16"/>',
-    prev: '<path d="M19 5L9 12l10 7zM5 5v14"/>', next: '<path d="M5 5l10 7-10 7zM19 5v14"/>',
-    play: '<path d="M3 5l9 7-9 7zM16 5v14M20 5v14"/>',
-    start: '<path d="M7 4l13 8-13 8z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
-    down: '<path d="M4 9h4l5-4v14l-5-4H4zM17 12h5"/>', up: '<path d="M4 9h4l5-4v14l-5-4H4zM17 12h5M19.500 9.500v5"/>',
-    mute: '<path d="M4 9h4l5-4v14l-5-4H4zM17 10l5 5M22 10l-5 5"/>'
-  };
+  var svg = window.iconHTML, PREVIEW = location.search === '?preview';
   var MEDIA = [['prev', 'Previous track'], ['play', 'Play or pause'], ['next', 'Next track'],
     ['down', 'Volume down'], ['mute', 'Mute'], ['up', 'Volume up']];
   var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement;
   var h24 = true, shown = '', toastTimer, key = null, version = 0;
+
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!IOS) {
+    var man = document.createElement('link'); man.rel = 'manifest'; man.href = '/manifest.json'; document.head.appendChild(man);
+  }
 
   // The key arrives after the # in the pairing link, which browsers never send.
   if (location.hash.length > 20) {
     key = location.hash.slice(1);
-    try { localStorage.setItem('key', key); } catch (e) {}
-    history.replaceState(null, '', '/');
+    // iPhone Home Screen icons get their own empty storage, so there the key stays in the address.
+    if (!PREVIEW) {
+      try { localStorage.setItem('key', key); } catch (e) {}
+      if (!IOS) history.replaceState(null, '', '/');
+    }
   } else { try { key = localStorage.getItem('key'); } catch (e) {} }
 
-  function svg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (P[name] || P.app) + '</svg>'; }
   function toast(text, stay) {
     clearTimeout(toastTimer); $('toast').textContent = text; $('toast').className = 'show';
     if (!stay) toastTimer = setTimeout(hideToast, 2500);
@@ -38,7 +30,7 @@
   function hideToast() { $('toast').className = ''; }
   function call(method, path, body, done) {
     var x = new XMLHttpRequest();
-    x.open(method, path); x.timeout = 6000; x.setRequestHeader('X-Panel-Key', key || '');
+    x.open(method, path); x.timeout = 12000; x.setRequestHeader('X-Panel-Key', key || '');
     x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} done(x.status, d); };
     x.onerror = x.ontimeout = function () { done(0, {}); };
     x.send(body ? JSON.stringify(body) : null);
@@ -50,6 +42,7 @@
     else toast(d.error || 'That didn\'t work');
   }
   function send(path, body) {
+    if (PREVIEW) return;            // the settings page shows a panel that does nothing
     if (navigator.vibrate) navigator.vibrate(12);
     call('POST', path, body, function (s, d) {
       if (s !== 200) return problem(s, d);
@@ -102,6 +95,7 @@
     });
   }
   function buttons(list) {
+    list = list.map(function (b, i) { return { label: b.label, icon: b.icon, id: i }; });
     var sig = JSON.stringify(list); if (sig === shown) return; shown = sig;
     $('buttons').textContent = '';
     list.forEach(function (b) {
@@ -111,13 +105,44 @@
       $('buttons').appendChild(el);
     });
   }
+  // Template and background picture
+  var last = null, draft = null, photo = '', asked = '';
+  function look(d) {
+    var c = document.body.classList, t = 't-' + d.template;
+    if (!c.contains(t)) {
+      Array.prototype.slice.call(c).forEach(function (n) { if (n.slice(0, 2) === 't-') c.remove(n); });
+      c.add(t);
+    }
+    root.style.setProperty('--dim', (d.dim === undefined ? 40 : d.dim) / 100);
+    if (d.template !== 'photo') { $('photo').style.backgroundImage = ''; photo = asked = ''; return; }
+    if (!d.background || d.background === asked) return;
+    asked = d.background;
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/background'); x.responseType = 'blob'; x.setRequestHeader('X-Panel-Key', key || '');
+    x.onload = function () {
+      if (x.status !== 200) { asked = ''; return; }
+      if (photo) URL.revokeObjectURL(photo);
+      photo = URL.createObjectURL(x.response); $('photo').style.backgroundImage = 'url(' + photo + ')';
+    };
+    x.onerror = function () { asked = ''; };
+    x.send();
+  }
+  function show() {
+    if (!last) return;
+    var d = {}, k;
+    for (k in last) d[k] = last[k];
+    if (draft) for (k in draft) d[k] = draft[k];
+    $('gear').hidden = PREVIEW || !d.canEdit;
+    h24 = d.clock24h; look(d); tick(); weather(d.weather); events(d); buttons(d.buttons);
+  }
+  if (PREVIEW) window.showDraft = function (d) { draft = d; show(); };
   function refresh() {
     call('GET', '/api/panel', null, function (s, d) {
       if (s !== 200) return problem(s, d);
       if (document.body.classList.contains('away')) { away(false); hideToast(); }
       if (version && d.version !== version) return location.reload();
       version = d.version;
-      h24 = d.clock24h; tick(); weather(d.weather); events(d); buttons(d.buttons);
+      last = d; show();
     });
   }
   // Song title and volume slider
@@ -140,8 +165,8 @@
     call('GET', '/api/sound', null, function (s, d) {
       if (s !== 200) return;          // refresh() reports connection problems
       var c = document.body.classList, v = d.volume, g = d.song;
-      $('song').firstChild.textContent = g ? g.title : '';
-      $('song').lastChild.textContent = g ? g.artist : 'Nothing playing';
+      $('song').querySelector('b').textContent = g ? g.title : '';
+      $('song').querySelector('span').textContent = g ? g.artist : 'Nothing playing';
       var want = !g ? 'play' : g.playing ? 'pause' : 'start';
       if (want !== icon) { icon = want; document.querySelector('.play').innerHTML = svg(want); }
       c[v ? 'add' : 'remove']('hasvol');
@@ -154,15 +179,16 @@
     press(el, function () { send('/api/media', { action: m[0] }); }, m[0] === 'up' || m[0] === 'down');
     $('media').appendChild(el);
   });
-  var root = document.documentElement;
   function full() {
-    var can = root.requestFullscreen && !document.fullscreenElement;
+    var can = !PREVIEW && root.requestFullscreen && !document.fullscreenElement;
     document.body.classList[can ? 'add' : 'remove']('canfull');
   }
   $('full').onclick = function () { root.requestFullscreen().catch(function () {}); };
   document.addEventListener('fullscreenchange', full);
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); sound(); } });
+  $('gear').innerHTML = svg('gear');
+  $('gear').onclick = function () { location.href = IOS ? '/edit#' + key : '/edit'; };
   full(); tick(); refresh(); setInterval(tick, 1000); setInterval(refresh, 10000);
   sound(); setInterval(sound, 2000);
 })();
