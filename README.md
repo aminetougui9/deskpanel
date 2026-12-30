@@ -2,6 +2,8 @@
 
 Turn a spare Android phone into a touch panel for your Windows PC, over your own Wi-Fi.
 
+**[Download DeskPanel](https://aminetougui9.github.io/deskpanel/)** for Windows and Android, with steps for iPhone.
+
 ![The panel in landscape, with sample data](docs/panel-landscape.png)
 
 - Your own shortcuts: open apps, websites, files and folders, press key combinations, or lock the PC

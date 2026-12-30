@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskPanel: your phone as a touch panel for your PC</title>
+<meta name="description" content="Free app that turns a phone into a touch panel for your Windows PC: shortcuts, music, volume, weather and calendar.">
+<meta property="og:title" content="DeskPanel: your phone as a touch panel for your PC">
+<meta property="og:description" content="Shortcuts, music, volume, weather and calendar on a phone beside your PC. Free, with no account.">
+<meta property="og:image" content="https://aminetougui9.github.io/deskpanel/share.png">
+<meta property="og:url" content="https://aminetougui9.github.io/deskpanel/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#e9eef0;--card:#fbfcfc;--ink:#16242c;--soft:#4a5d68;--line:#bccad1;--sun:#f2a65a;--link:#0b5f8a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "Segoe UI",Roboto,system-ui,sans-serif}
+[hidden]{display:none!important}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+nav b{display:flex;align-items:center;gap:10px;font-size:20px}nav img{width:34px;height:34px;display:block}
+#lang{font:inherit;font-size:16px;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+h1{font-size:clamp(36px,6.2vw,64px);line-height:1.06;letter-spacing:-.025em;font-weight:650;margin:28px 0 16px;max-width:15ch;text-wrap:balance}
+.lead{font-size:clamp(18px,2.2vw,21px);color:var(--soft);max-width:52ch;margin:0 0 28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 26px;border-radius:12px;background:var(--sun);color:#1c1206;font-weight:650;font-size:18px;text-decoration:none;text-align:center}
+.btn:hover{background:#f6b775}
+.btn.dark{background:var(--ink);color:#fff}.btn.dark:hover{background:#29404d}
+.under{font-size:15px;color:var(--soft);margin:12px 0 0}
+.demo{margin:44px 0 0}
+.device{background:#111416;border-radius:clamp(20px,4vw,40px);padding:clamp(8px,1.4vw,14px);box-shadow:0 30px 50px -28px rgba(22,36,44,.55)}
+.device img{display:block;width:100%;height:auto;border-radius:clamp(13px,2.8vw,28px);aspect-ratio:883/412}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.picks button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.picks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+section{padding:72px 0 0}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.015em;font-weight:650;margin:0 0 10px}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px;align-items:start}
+.step{background:var(--card);border-radius:18px;padding:clamp(22px,3vw,34px)}
+h3{font-size:24px;line-height:1.25;font-weight:650;margin:0 0 14px}
+ol{margin:20px 0 0;padding-left:24px}li{margin:0 0 10px;padding-left:4px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;padding:4px;margin:0 0 22px}
+.tabs button{flex:1;font:inherit;font-weight:600;min-height:46px;border:0;background:none;color:var(--ink);border-radius:9px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.qr{display:flex;gap:18px;align-items:center;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);font-size:16px;color:var(--soft)}
+.qr img{width:112px;height:112px;border-radius:8px;flex:none}
+.note{background:#fbe6cd;color:#3b2508;border-radius:10px;padding:12px 16px;font-size:16px;margin:0 0 20px}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 48px;margin:24px 0 0;padding:0}
+.facts div{border-top:1px solid var(--line);padding:16px 0}.facts dt{font-weight:650}.facts dd{margin:4px 0 0;color:var(--soft)}
+footer{margin-top:80px;border-top:1px solid var(--line);padding:26px 0 44px;font-size:16px;color:var(--soft)}
+@media(max-width:800px){.steps,.facts{grid-template-columns:1fr}section{padding-top:56px}.btn{width:100%}h1{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b><img src="icon.svg" alt="">DeskPanel</b><button id="lang" type="button" lang="fr">Français</button></nav>
+
+<header>
+<h1 data-fr="Votre téléphone devient le panneau de votre PC">Your phone becomes your PC’s control panel</h1>
+<p class="lead" data-fr="Ouvrez vos applications, gérez la musique et le volume, et gardez l’heure, la météo et votre agenda sous les yeux. Gratuit et sans compte.">Open your apps, control music and volume, and keep the time, weather and your calendar in view. Free, with no account.</p>
+<a id="main" class="btn" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Setup.exe" data-fr="Télécharger pour Windows">Download for Windows</a>
+<p id="mainnote" class="under" data-fr="Windows 10 ou 11, 64 bits. Environ 16 Mo.">Windows 10 or 11, 64-bit. About 16 MB.</p>
+</header>
+
+<div class="demo">
+<div class="device"><img id="shot" src="shots/classic.webp" width="883" height="412" alt="DeskPanel on a phone: clock, weather, calendar, shortcuts and music controls"></div>
+<div class="picks" id="picks"></div>
+</div>
+
+<section id="install">
+<h2 data-fr="Installation en deux étapes">Set it up in two steps</h2>
+<p class="lead" style="margin-bottom:0" data-fr="Commencez par le PC. Il affichera ensuite un code à scanner avec votre téléphone.">Start with the PC. It then shows a code to scan with your phone.</p>
+<div class="steps">
+<div class="step" id="pc">
+<h3 data-fr="1. Sur votre PC Windows">1. On your Windows PC</h3>
+<a class="btn" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Setup.exe" data-fr="Télécharger pour Windows">Download for Windows</a>
+<ol>
+<li data-fr="Ouvrez le fichier téléchargé.">Open the downloaded file.</li>
+<li data-fr="Si Windows affiche un avertissement bleu, cliquez sur <b>Informations complémentaires</b>, puis sur <b>Exécuter quand même</b>. Il apparaît parce que l’application n’est pas signée.">If Windows shows a blue warning, click <b>More info</b>, then <b>Run anyway</b>. It appears because the app isn’t signed.</li>
+<li data-fr="Si le pare-feu vous le demande, autorisez uniquement les <b>réseaux privés</b>.">If the firewall asks, allow <b>private networks</b> only.</li>
+<li data-fr="Un code s’affiche dans votre navigateur. Gardez-le à l’écran.">A code appears in your browser. Keep it on screen.</li>
+</ol>
+</div>
+<div class="step" id="phone">
+<h3 data-fr="2. Sur votre téléphone">2. On your phone</h3>
+<div class="tabs" role="tablist"><button id="ta" role="tab" aria-controls="pa" type="button">Android</button><button id="ti" role="tab" aria-controls="pi" type="button">iPhone</button></div>
+<div id="pa" role="tabpanel" aria-labelledby="ta">
+<a class="btn dark" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel.apk" data-fr="Télécharger pour Android">Download for Android</a>
+<ol>
+<li data-fr="Ouvrez le fichier et autorisez l’installation. Android le demande parce que l’application ne vient pas du Play Store.">Open the file and allow the installation. Android asks because the app isn’t from the Play Store.</li>
+<li data-fr="Connectez le téléphone au même Wi-Fi que le PC.">Connect the phone to the same Wi-Fi as the PC.</li>
+<li data-fr="Ouvrez DeskPanel et scannez le code affiché sur le PC.">Open DeskPanel and scan the code on the PC.</li>
+</ol>
+<div class="qr" id="qr"><img src="qr.svg" alt="QR code for this page"><span data-fr="Vous êtes sur votre PC ? Scannez ceci pour ouvrir cette page sur votre téléphone.">On your PC? Scan this to open this page on your phone.</span></div>
+</div>
+<div id="pi" role="tabpanel" aria-labelledby="ti" hidden>
+<p class="note" data-fr="Rien à installer. La version iPhone n’a pas encore été testée sur un vrai appareil.">Nothing to install. The iPhone version hasn’t been tested on a real device yet.</p>
+<ol style="margin-top:0">
+<li data-fr="Connectez l’iPhone au même Wi-Fi que le PC.">Connect the iPhone to the same Wi-Fi as the PC.</li>
+<li data-fr="Scannez le code du PC avec l’appareil photo et ouvrez le lien dans Safari.">Scan the code on the PC with the Camera app and open the link in Safari.</li>
+<li data-fr="Pour créer une icône, touchez <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>.">To make an icon, tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
+<li data-fr="Pour garder l’écran allumé, réglez <b>Verrouillage auto</b> sur <b>Jamais</b> dans Réglages, puis Luminosité et affichage.">To keep the screen on, set <b>Auto-Lock</b> to <b>Never</b> in Settings, under Display &amp; Brightness.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section>
+<h2 data-fr="Bon à savoir">Good to know</h2>
+<dl class="facts">
+<div><dt data-fr="Faites-en le vôtre">Make it yours</dt><dd data-fr="Ajoutez vos raccourcis, choisissez parmi six modèles ou utilisez votre photo, depuis le PC ou le téléphone.">Add your own shortcuts, choose from six templates or use your own photo, from the PC or the phone.</dd></div>
+<div><dt data-fr="Aucun compte">No account</dt><dd data-fr="Le téléphone communique directement avec votre PC. Seule votre ville est envoyée à Open-Meteo pour la météo.">The phone talks directly to your PC. Only your city is sent to Open-Meteo, for the weather.</dd></div>
+<div><dt data-fr="Un Wi-Fi de confiance">A Wi-Fi you trust</dt><dd data-fr="La connexion n’est pas encore chiffrée. Utilisez DeskPanel chez vous, pas sur un Wi-Fi public.">The connection isn’t encrypted yet. Use DeskPanel at home, not on public Wi-Fi.</dd></div>
+<div><dt data-fr="Code source ouvert">Open source</dt><dd data-fr="Le code est public sur <a href='https://github.com/aminetougui9/deskpanel'>GitHub</a>. Un problème ? <a href='https://github.com/aminetougui9/deskpanel/issues'>Signalez-le ici</a>.">The code is public on <a href="https://github.com/aminetougui9/deskpanel">GitHub</a>. Found a problem? <a href="https://github.com/aminetougui9/deskpanel/issues">Report it here</a>.</dd></div>
+</dl>
+</section>
+
+<footer data-fr="DeskPanel est un projet personnel gratuit, développé avec l’aide de Claude, l’assistant IA d’Anthropic.">DeskPanel is a free personal project, built with help from Claude, Anthropic’s AI assistant.</footer>
+</div>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var phone = ios || /Android/.test(ua), fr = false, shown = 'classic';
+  var LOOKS = [['classic', 'Classic', 'Classique'], ['daylight', 'Daylight', 'Clair'], ['deck', 'Button deck', 'Boutons'], ['music', 'Music', 'Musique'], ['night', 'Night clock', 'Horloge de nuit'], ['photo', 'Your photo', 'Votre photo']];
+  // On a phone the PC file is no use, so the first button leads to the steps instead.
+  if (phone) {
+    $('main').href = '#install'; $('main').textContent = 'See how to install it'; $('main').setAttribute('data-fr', 'Voir comment l’installer');
+    $('mainnote').textContent = 'You need a Windows PC too. Open this page on it to begin.'; $('mainnote').setAttribute('data-fr', 'Il vous faut aussi un PC Windows. Ouvrez cette page dessus pour commencer.');
+    $('qr').hidden = true;
+  }
+  var texts = Array.prototype.map.call(document.querySelectorAll('[data-fr]'), function (e) { return [e, e.innerHTML, e.getAttribute('data-fr')]; });
+  function picks() {
+    $('picks').textContent = '';
+    LOOKS.forEach(function (l) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = fr ? l[2] : l[1]; b.setAttribute('aria-pressed', l[0] === shown);
+      b.onclick = function () { shown = l[0]; $('shot').src = 'shots/' + shown + '.webp'; Array.prototype.forEach.call($('picks').children, function (x) { x.setAttribute('aria-pressed', x === b); }); };
+      $('picks').appendChild(b);
+    });
+  }
+  function speak(f) {
+    fr = f; document.documentElement.lang = fr ? 'fr' : 'en';
+    texts.forEach(function (t) { t[0].innerHTML = fr ? t[2] : t[1]; });
+    $('lang').textContent = fr ? 'English' : 'Français'; $('lang').lang = fr ? 'en' : 'fr';
+    document.title = fr ? 'DeskPanel : votre téléphone devient le panneau de votre PC' : 'DeskPanel: your phone as a touch panel for your PC';
+    picks();
+  }
+  function tab(i) {
+    $('pa').hidden = i; $('pi').hidden = !i; $('ta').setAttribute('aria-selected', !i); $('ti').setAttribute('aria-selected', i);
+  }
+  $('ta').onclick = function () { tab(false); }; $('ti').onclick = function () { tab(true); };
+  $('lang').onclick = function () { speak(!fr); try { localStorage.setItem('lang', fr ? 'fr' : 'en'); } catch (e) {} };
+  var saved = null; try { saved = localStorage.getItem('lang'); } catch (e) {}
+  tab(ios); speak(saved ? saved === 'fr' : /^fr/i.test(navigator.language || ''));
+})();
+</script>
+</body>
+</html>
