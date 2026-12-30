@@ -5,9 +5,17 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent            # the program's own files
+FROZEN = getattr(sys, "frozen", False)              # True in the installed Windows version
+if os.environ.get("DESKPANEL_DATA"):
+    DATA = Path(os.environ["DESKPANEL_DATA"])
+elif FROZEN and sys.platform == "win32":
+    DATA = Path(os.environ["APPDATA"]) / "DeskPanel"    # kept when DeskPanel is updated
+else:
+    DATA = ROOT
+DATA.mkdir(parents=True, exist_ok=True)
 if sys.stdout is None or sys.stderr is None:      # started without a window: keep notes in a file
-    LOG = ROOT / "deskpanel.log"
+    LOG = DATA / "deskpanel.log"
     _big = LOG.exists() and LOG.stat().st_size > 200_000
     sys.stdout = sys.stderr = open(LOG, "w" if _big else "a", encoding="utf-8", buffering=1)
     print(f"\n--- {datetime.now():%Y-%m-%d %H:%M} ---")
@@ -17,8 +25,8 @@ from sound import Sound
 
 VERSION = 5      # phones reload themselves when this changes
 
-CONFIG, TOKEN = ROOT / "config.json", ROOT / "pairing-key.txt"
-PHOTO = ROOT / "background.jpg"
+CONFIG, TOKEN = DATA / "config.json", DATA / "pairing-key.txt"
+PHOTO = DATA / "background.jpg"
 TEMPLATES = ("classic", "daylight", "deck", "music", "night", "photo")
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -29,6 +37,21 @@ STATIC = {
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
 }
+
+
+def bring_old_settings():
+    """The first time the installed version runs, copies settings from the older folder version."""
+    if not FROZEN or CONFIG.exists() or TOKEN.exists():
+        return
+    home = Path.home()
+    for base in (home / "Documents", home / "OneDrive" / "Documents", home / "Desktop", home / "Downloads"):
+        for old in (base / "DeskPanel", base / "DeskPanel" / "DeskPanel"):
+            if (old / "config.json").is_file() and (old / "pairing-key.txt").is_file():
+                for name in ("config.json", "pairing-key.txt", "background.jpg"):
+                    if (old / name).is_file():
+                        shutil.copy(old / name, DATA / name)
+                print(f"Copied your settings from {old}")
+                return
 
 
 class Config:
@@ -49,8 +72,8 @@ class Config:
         text = json.dumps(data, indent=2, ensure_ascii=False)
         with self.lock:
             if CONFIG.exists():
-                shutil.copy(CONFIG, ROOT / "config.backup.json")
-            tmp = ROOT / "config.new.json"
+                shutil.copy(CONFIG, DATA / "config.backup.json")
+            tmp = DATA / "config.new.json"
             tmp.write_text(text, "utf-8")
             os.replace(tmp, CONFIG)
             self.mtime = None
@@ -442,6 +465,7 @@ def already_running(port):
 
 
 def main():
+    bring_old_settings()
     cfg = Config()
     port = int(cfg.data.get("port", 8770))
     token, new = load_token()

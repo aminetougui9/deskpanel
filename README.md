@@ -15,12 +15,13 @@ No account and no cloud service. The phone talks directly to your PC.
 
 ## Set up the PC
 
-1. Install [Python](https://www.python.org/downloads/) 3.10 or newer and tick **Add python.exe to PATH**.
-2. Download this repository (**Code > Download ZIP**) and extract it.
-3. Open the `pc` folder and double-click `start.bat`. The first start takes a few minutes.
-4. If Windows Firewall asks, allow **Private networks** only.
+1. Download **[DeskPanel-Setup.exe](https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Setup.exe)** and open it. It needs 64-bit Windows 10 or 11.
+2. Windows may say it doesn't recognize the app, because the installer isn't signed. If you downloaded it from this page, click **More info**, then **Run anyway**.
+3. If Windows Firewall asks, allow **Private networks** only.
 
 A page with a pairing code opens in your browser. You can return to it at `http://127.0.0.1:8770/pair`.
+
+To update, run the newer installer. Your settings are kept.
 
 ## Set up the phone
 
@@ -34,7 +35,7 @@ The phone and the PC must be on the same Wi-Fi.
 
 ## Make it yours
 
-Double-click **Settings** in the `pc` folder, or open `http://127.0.0.1:8770/edit` on the PC. You can:
+Click the DeskPanel icon next to the Windows clock, or open `http://127.0.0.1:8770/edit` on the PC. You can:
 
 - Add, edit, reorder and delete shortcuts. Each one can open a website, app, file or folder, press a keyboard shortcut, lock the PC or turn its screen off.
 - Choose one of six templates: Classic, Daylight, Button deck, Music, Night clock, or your own photo.
@@ -44,7 +45,7 @@ The phone updates within about 10 seconds.
 
 You can also open the settings from a paired phone with the gear button. A phone can add websites, installed apps and common keyboard shortcuts. Files, folders, other key combinations and the calendar link can only be set on the PC. To keep phones out of the settings, untick **Paired phones can change these settings** on the PC.
 
-DeskPanel runs in the background, with an icon next to the Windows clock. Click it for the settings, or right-click it to pair a phone or stop DeskPanel. If something goes wrong, look in `deskpanel.log`.
+DeskPanel runs in the background, with an icon next to the Windows clock. Right-click it to pair a phone or stop DeskPanel. Your settings and `deskpanel.log`, which records any problems, are in `%APPDATA%\DeskPanel`.
 
 ![The settings page](docs/settings.png)
 
@@ -60,7 +61,9 @@ DeskPanel runs in the background, with an icon next to the Windows clock. Click 
 | What a shortcut can do | `pc/actions.py` |
 | Weather, calendar, connections | `pc/server.py` |
 
-After changing a file in `pc/web`, reload the panel. After changing a `.py` file, restart DeskPanel.
+To run your own copy, install [Python](https://www.python.org/downloads/) 3.10 or newer (tick **Add python.exe to PATH**) and open `pc/start.bat`. After changing a file in `pc/web`, reload the panel. After changing a `.py` file, restart DeskPanel.
+
+Every change you push is built and tested on Windows by `.github/workflows/build.yml`.
 
 ## Security
 

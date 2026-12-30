@@ -59,7 +59,7 @@ def find_apps():
               "ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name,AppID)")
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command", script], timeout=25,
-                             capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                             capture_output=True, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         found = json.loads(out.stdout.decode("utf-8-sig"))
         return sorted(({"name": a["Name"], "open": "shell:AppsFolder\\" + a["AppID"]} for a in found),
                       key=lambda a: a["name"].lower())

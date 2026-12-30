@@ -1,0 +1,79 @@
+# Builds DeskPanel-Setup.exe on Windows and tests it.
+# It runs when files change, and publishing a release attaches the installer to it.
+name: Windows installer
+
+on:
+  push:
+    branches: ["**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the components
+        run: python -m pip install -r pc/requirements.txt pyinstaller
+
+      - name: Build the program
+        run: >
+          python -m PyInstaller --noconfirm --noconsole --name DeskPanel --icon pc/DeskPanel.ico
+          --add-data "pc/web;web" --add-data "pc/config.default.json;."
+          --collect-submodules winrt --collect-binaries winrt
+          --hidden-import winrt.windows.foundation --hidden-import winrt.windows.foundation.collections
+          --hidden-import winrt.windows.media --hidden-import winrt.windows.media.control
+          --hidden-import winrt.windows.storage.streams
+          --hidden-import pystray._win32 --collect-data tzdata pc/server.py
+
+      - name: Test the program
+        run: python tests/check_app.py dist/DeskPanel/DeskPanel.exe
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0" }
+          & $iscc "/DAppVersion=$version" installer\DeskPanel.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          Start-Process dist\DeskPanel-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\DeskPanel"
+          python tests/check_app.py "$app\DeskPanel.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
+          Start-Sleep 3
+          if (Test-Path "$app\DeskPanel.exe") { throw "Uninstall left files behind" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskPanel-Setup
+          path: dist/DeskPanel-Setup.exe
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeskPanel-Setup
+      - run: gh release upload "$TAG" DeskPanel-Setup.exe --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

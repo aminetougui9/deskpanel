@@ -1,0 +1,19 @@
+# Private: never publish these
+config.json
+deskpanel.log
+config.backup.json
+config.new.json
+background.jpg
+pairing-key.txt
+*.p12
+*.jks
+
+# Generated
+.venv/
+__pycache__/
+android/out/
+*.apk
+*.apk.idsig
+build/
+dist/
+*.spec
