@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DeskPanel: your phone as a touch panel for your computer</title>
+<title>DeskPanel: your phone as a touch panel for Windows and Mac</title>
 <meta name="description" content="Free app that turns a phone into a touch panel for your Windows PC or Mac: shortcuts, music, volume, weather and calendar.">
-<meta property="og:title" content="DeskPanel: your phone as a touch panel for your computer">
+<meta property="og:title" content="DeskPanel: your phone as a touch panel for Windows and Mac">
 <meta property="og:description" content="Shortcuts, music, volume, weather and calendar on a phone beside your computer. Free, with no account.">
 <meta property="og:image" content="https://aminetougui9.github.io/deskpanel/share.png">
 <meta property="og:url" content="https://aminetougui9.github.io/deskpanel/">
@@ -23,7 +23,7 @@ a{color:var(--link)}
 nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
 nav b{display:flex;align-items:center;gap:10px;font-size:20px}nav img{width:34px;height:34px;display:block}
 #lang{font:inherit;font-size:16px;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
-h1{font-size:clamp(36px,6.2vw,64px);line-height:1.06;letter-spacing:-.025em;font-weight:650;margin:28px 0 16px;max-width:15ch;text-wrap:balance}
+h1{font-size:clamp(36px,6.2vw,64px);line-height:1.06;letter-spacing:-.025em;font-weight:650;margin:28px 0 16px;max-width:18ch;text-wrap:balance}
 .lead{font-size:clamp(18px,2.2vw,21px);color:var(--soft);max-width:52ch;margin:0 0 28px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 26px;border-radius:12px;background:var(--sun);color:#1c1206;font-weight:650;font-size:18px;text-decoration:none;text-align:center}
 .get{display:flex;flex-wrap:wrap;gap:12px}
@@ -60,7 +60,7 @@ footer{margin-top:80px;border-top:1px solid var(--line);padding:26px 0 44px;font
 <nav><b><img src="icon.svg" alt="">DeskPanel</b><button id="lang" type="button" lang="fr">Français</button></nav>
 
 <header>
-<h1 data-fr="Votre téléphone devient le panneau de votre ordinateur">Your phone becomes your computer’s control panel</h1>
+<h1 data-fr="Votre téléphone devient un panneau de commande pour Windows et Mac">Your phone becomes a control panel for Windows and Mac</h1>
 <p class="lead" data-fr="Ouvrez vos applications, gérez la musique et le volume, et gardez l’heure, la météo et votre agenda sous les yeux. Gratuit et sans compte.">Open your apps, control music and volume, and keep the time, weather and your calendar in view. Free, with no account.</p>
 <div class="get" id="get"><a id="getwin" class="btn" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Setup.exe" data-fr="Télécharger pour Windows">Download for Windows</a><a id="getmac" class="btn dark" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Mac.dmg" data-fr="Télécharger pour Mac">Download for Mac</a></div>
 <p id="mainnote" class="under" data-fr="Windows 10 ou 11 (64 bits), ou macOS 12 et versions ultérieures.">Windows 10 or 11 (64-bit), or macOS 12 and later.</p>
@@ -73,10 +73,10 @@ footer{margin-top:80px;border-top:1px solid var(--line);padding:26px 0 44px;font
 
 <section id="install">
 <h2 data-fr="Installation en deux étapes">Set it up in two steps</h2>
-<p class="lead" style="margin-bottom:0" data-fr="Commencez par l’ordinateur. Il affichera ensuite un code à scanner avec votre téléphone.">Start with the computer. It then shows a code to scan with your phone.</p>
+<p class="lead" style="margin-bottom:0" data-fr="Commencez par votre PC ou Mac. Il affichera ensuite un code à scanner avec votre téléphone.">Start with your PC or Mac. It then shows a code to scan with your phone.</p>
 <div class="steps">
 <div class="step" id="pc">
-<h3 data-fr="1. Sur votre ordinateur">1. On your computer</h3>
+<h3 data-fr="1. Sur votre PC ou Mac">1. On your PC or Mac</h3>
 <div class="tabs" role="tablist"><button id="tw" role="tab" aria-controls="pw" type="button">Windows</button><button id="tm" role="tab" aria-controls="pm" type="button">Mac</button></div>
 <div id="pw" role="tabpanel" aria-labelledby="tw">
 <a class="btn" href="https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Setup.exe" data-fr="Télécharger pour Windows">Download for Windows</a>
@@ -164,7 +164,7 @@ footer{margin-top:80px;border-top:1px solid var(--line);padding:26px 0 44px;font
     fr = f; document.documentElement.lang = fr ? 'fr' : 'en';
     texts.forEach(function (t) { t[0].innerHTML = fr ? t[2] : t[1]; });
     $('lang').textContent = fr ? 'English' : 'Français'; $('lang').lang = fr ? 'en' : 'fr';
-    document.title = fr ? 'DeskPanel : votre téléphone devient le panneau de votre ordinateur' : 'DeskPanel: your phone as a touch panel for your computer';
+    document.title = fr ? 'DeskPanel : votre téléphone devient un panneau de commande pour Windows et Mac' : 'DeskPanel: your phone as a touch panel for Windows and Mac';
     picks();
   }
   function tab(i) {
