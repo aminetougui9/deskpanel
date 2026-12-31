@@ -1,8 +1,8 @@
 # DeskPanel
 
-Turn a spare Android phone into a touch panel for your Windows PC, over your own Wi-Fi.
+Turn a phone into a touch panel for your Windows PC or Mac, over your own Wi-Fi.
 
-**[Download DeskPanel](https://aminetougui9.github.io/deskpanel/)** for Windows and Android, with steps for iPhone.
+**[Download DeskPanel](https://aminetougui9.github.io/deskpanel/)** for Windows, Mac and Android, with steps for iPhone.
 
 ![The panel in landscape, with sample data](docs/panel-landscape.png)
 
@@ -24,6 +24,14 @@ No account and no cloud service. The phone talks directly to your PC.
 A page with a pairing code opens in your browser. You can return to it at `http://127.0.0.1:8770/pair`.
 
 To update, run the newer installer. Your settings are kept.
+
+### On a Mac
+
+1. Download **[DeskPanel-Mac.dmg](https://github.com/aminetougui9/deskpanel/releases/latest/download/DeskPanel-Mac.dmg)**, open it and drag DeskPanel into Applications. It needs macOS 12 or later, on Intel or Apple silicon.
+2. Open DeskPanel. macOS blocks it the first time, because the app isn't registered with Apple. If you downloaded it from this page, go to **System Settings > Privacy & Security** and click **Open Anyway**.
+3. Allow the permissions you want: **Automation** for song titles and music buttons, **Accessibility** for keyboard shortcuts. macOS may ask again after an update.
+
+DeskPanel stays in the menu bar at the top of the screen. Song titles show with Spotify and Apple Music only, because macOS hides other players. To open it at login, tick the box in its settings.
 
 ## Set up the phone
 
@@ -47,7 +55,7 @@ The phone updates within about 10 seconds.
 
 You can also open the settings from a paired phone with the gear button. A phone can add websites, installed apps and common keyboard shortcuts. Files, folders, other key combinations and the calendar link can only be set on the PC. To keep phones out of the settings, untick **Paired phones can change these settings** on the PC.
 
-DeskPanel runs in the background, with an icon next to the Windows clock. Right-click it to pair a phone or stop DeskPanel. Your settings and `deskpanel.log`, which records any problems, are in `%APPDATA%\DeskPanel`.
+DeskPanel runs in the background, with an icon next to the Windows clock. Right-click it to pair a phone or stop DeskPanel. Your settings and `deskpanel.log`, which records any problems, are in `%APPDATA%\DeskPanel`, or `~/Library/Application Support/DeskPanel` on a Mac.
 
 ![The settings page](docs/settings.png)
 
@@ -60,12 +68,12 @@ DeskPanel runs in the background, with an icon next to the Windows clock. Right-
 | Colors, sizes, templates | `pc/web/style.css` (each template is one block) |
 | Icons | `pc/web/icons.js` |
 | What the panel shows | `pc/web/index.html` and `pc/web/app.js` |
-| What a shortcut can do | `pc/actions.py` |
+| What a shortcut can do | `pc/actions.py`, and `pc/mac.py` on a Mac |
 | Weather, calendar, connections | `pc/server.py` |
 
 To run your own copy, install [Python](https://www.python.org/downloads/) 3.10 or newer (tick **Add python.exe to PATH**) and open `pc/start.bat`. After changing a file in `pc/web`, reload the panel. After changing a `.py` file, restart DeskPanel.
 
-Every change you push is built and tested on Windows by `.github/workflows/build.yml`.
+Every change you push is built and tested on Windows and Mac by the files in `.github/workflows`.
 
 ## Security
 
@@ -78,7 +86,7 @@ Every change you push is built and tested on Windows by `.github/workflows/build
 
 ## Limits
 
-- Windows only. It has been used on one PC with one Galaxy S23 Ultra and one other phone, so expect rough edges.
+- It is new and has been used by few people, so expect rough edges. The iPhone steps haven't been tested on a real iPhone yet.
 - If your PC's address on the Wi-Fi changes, scan the pairing code again.
 
 ## Build the Android app

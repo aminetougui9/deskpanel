@@ -1,5 +1,5 @@
-# Builds DeskPanel for Mac and tests it, once for each kind of Mac.
-# Publishing a release attaches both files to it.
+# Builds DeskPanel for Mac and tests it. One file works on Intel and Apple silicon Macs.
+# Publishing a release attaches it.
 name: Mac app
 
 on:
@@ -14,13 +14,7 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-14, name: AppleSilicon }
-          - { runner: macos-15-intel, name: Intel }
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -28,13 +22,23 @@ jobs:
         with:
           python-version: "3.13"
 
+      # Almost every component already comes ready for both kinds of Mac. Pillow comes as two files, so join them.
       - name: Install the components
-        run: python -m pip install -r pc/requirements.txt pyinstaller
+        run: |
+          python -m pip install pyinstaller delocate
+          for arch in x86_64 arm64; do
+            python -m pip download pillow --no-deps --only-binary=:all: -d wheels \
+              --platform macosx_11_0_$arch --platform macosx_10_13_$arch --platform macosx_12_0_$arch
+          done
+          ls wheels
+          delocate-merge wheels/*x86_64.whl wheels/*arm64.whl -w joined
+          python -m pip install joined/*.whl
+          python -m pip install -r pc/requirements.txt
 
       - name: Build the app
         run: |
           python -m PyInstaller --noconfirm --windowed --name DeskPanel --icon installer/DeskPanel-mac.png \
-            --osx-bundle-identifier io.github.aminetougui9.deskpanel \
+            --target-arch universal2 --osx-bundle-identifier io.github.aminetougui9.deskpanel \
             --add-data "pc/web:web" --add-data "pc/config.mac.json:." \
             --hidden-import pystray._darwin --collect-data tzdata pc/server.py
           python - <<'PY'
@@ -51,6 +55,13 @@ jobs:
           codesign --force --deep --sign - dist/DeskPanel.app
           codesign --verify --deep --strict dist/DeskPanel.app
 
+      - name: Check that it suits both kinds of Mac
+        run: |
+          find dist/DeskPanel.app -type f \( -name '*.so' -o -name '*.dylib' -o -name DeskPanel -o -name Python \) | while read -r f; do
+            archs=$(lipo -archs "$f" 2>/dev/null) || continue
+            case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *) echo "$f has only $archs"; exit 1;; esac
+          done
+
       - name: Test the app
         run: python tests/check_app.py dist/DeskPanel.app/Contents/MacOS/DeskPanel
 
@@ -58,19 +69,27 @@ jobs:
         run: |
           mkdir dmg && cp -R dist/DeskPanel.app dmg/ && ln -s /Applications dmg/Applications
           for try in 1 2 3; do
-            hdiutil create -volname DeskPanel -srcfolder dmg -ov -format UDZO "dist/DeskPanel-Mac-${{ matrix.name }}.dmg" && break
+            hdiutil create -volname DeskPanel -srcfolder dmg -ov -format UDZO dist/DeskPanel-Mac.dmg && break
             sleep 5
           done
-          hdiutil attach "dist/DeskPanel-Mac-${{ matrix.name }}.dmg" -mountpoint /tmp/deskpanel
-          cp -R /tmp/deskpanel/DeskPanel.app /Applications/
-          hdiutil detach /tmp/deskpanel
-          codesign --verify --deep --strict /Applications/DeskPanel.app
-          python tests/check_app.py /Applications/DeskPanel.app/Contents/MacOS/DeskPanel
+          bash tests/check_dmg.sh dist/DeskPanel-Mac.dmg
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DeskPanel-Mac-${{ matrix.name }}
-          path: dist/DeskPanel-Mac-${{ matrix.name }}.dmg
+          name: DeskPanel-Mac
+          path: dist/DeskPanel-Mac.dmg
+
+  apple-silicon:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeskPanel-Mac
+      - name: Test the download on an Apple silicon Mac
+        run: bash tests/check_dmg.sh DeskPanel-Mac.dmg
 
   publish:
     if: github.event_name == 'release'
@@ -81,9 +100,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: DeskPanel-Mac-*
-          merge-multiple: true
-      - run: gh release upload "$TAG" DeskPanel-Mac-*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+          name: DeskPanel-Mac
+      - run: gh release upload "$TAG" DeskPanel-Mac.dmg --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
