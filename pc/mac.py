@@ -1,5 +1,5 @@
 """What shortcuts, media buttons and the volume slider do on a Mac."""
-import ctypes, os, plistlib, subprocess, sys
+import ctypes, os, plistlib, re, subprocess, sys
 from pathlib import Path
 
 KEYS = {"tab": 48, "enter": 36, "esc": 53, "space": 49, "left": 123, "right": 124, "down": 125, "up": 126,
@@ -31,6 +31,12 @@ def script(text, timeout=10):
             raise Blocked(PRIVACY + "Accessibility, and allow DeskPanel.")
         raise OSError(r.stderr.strip()[:200])
     return r.stdout.rstrip("\n")
+
+
+def addresses():
+    """This Mac's network addresses. Asking by computer name can hang for a minute."""
+    out = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, timeout=5).stdout
+    return re.findall(r"^\s+inet (\d+\.\d+\.\d+\.\d+)", out, re.M)
 
 
 def may_press_keys():

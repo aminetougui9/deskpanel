@@ -1,5 +1,5 @@
 """DeskPanel: turns a phone on your Wi-Fi into a touch panel for this computer."""
-import hmac, io, ipaddress, json, os, re, secrets, shutil, socket, socketserver, sys, threading, time
+import hmac, io, ipaddress, json, os, re, secrets, shutil, socket, socketserver, subprocess, sys, threading, time
 import urllib.parse, urllib.request, webbrowser
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -184,8 +184,8 @@ def all_ips(cfg):
     """This PC's addresses, likeliest first: Wi-Fi, then any others."""
     out = [lan_ip(cfg)]
     try:
-        out += socket.gethostbyname_ex(socket.gethostname())[2]
-    except OSError:
+        out += actions.mac.addresses() if actions.MAC else socket.gethostbyname_ex(socket.gethostname())[2]
+    except (OSError, subprocess.SubprocessError):
         pass
     return [ip for ip in dict.fromkeys(out) if not ip.startswith(("127.", "169.254."))] or out[:1]
 
