@@ -1,0 +1,23 @@
+{
+  "template": "classic",
+  "background_dim": 40,
+  "city": "London",
+  "clock_24h": true,
+  "calendar_url": "",
+  "port": 8770,
+  "pc_address": "",
+  "buttons": [
+    { "label": "Browser", "icon": "globe", "open": "https://www.google.com" },
+    { "label": "Claude", "icon": "chat", "open": "https://claude.ai" },
+    { "label": "Finder", "icon": "folder", "open": "/System/Library/CoreServices/Finder.app" },
+    { "label": "Music", "icon": "music", "open": "/System/Applications/Music.app" },
+    { "label": "Notes", "icon": "note", "open": "/System/Applications/Notes.app" },
+    { "label": "Calculator", "icon": "calc", "open": "/System/Applications/Calculator.app" },
+    { "label": "Screenshot", "icon": "crop", "open": "/System/Applications/Utilities/Screenshot.app" },
+    { "label": "Downloads", "icon": "folder", "open": "~/Downloads" },
+    { "label": "Mission Control", "icon": "windows", "open": "/System/Applications/Mission Control.app" },
+    { "label": "Settings", "icon": "sliders", "open": "/System/Applications/System Settings.app" },
+    { "label": "Screen off", "icon": "moon", "system": "screen_off" },
+    { "label": "Lock", "icon": "lock", "system": "lock" }
+  ]
+}

@@ -49,7 +49,9 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
 <section class="onpc"><h2>Phones</h2><label class="in"><input id="pe" type="checkbox">Paired phones can change these settings</label>
 <small>From a phone you can add websites, installed apps and common keyboard shortcuts. Files, folders and other shortcuts can only be added here.</small>
 <p style="margin-top:14px"><a href="/pair">Pair a phone</a></p></section>
-<section class="onpc"><h2>Stop DeskPanel</h2><p>It runs in the background. Stop it before copying in a new version.</p><button id="stop">Stop DeskPanel</button></section>
+<section class="onpc" id="macbox" hidden><h2>Your Mac</h2><label class="in"><input id="ms" type="checkbox">Start DeskPanel when I log in</label>
+<p style="margin-top:14px" id="mk"></p></section>
+<section class="onpc"><h2>Stop DeskPanel</h2><p>It runs in the background. Stop it before installing a new version.</p><button id="stop">Stop DeskPanel</button></section>
 </div><div id="side"><button id="turn">Show upright</button><div id="phone"><iframe id="prev" title="Preview of your panel"></iframe></div>
 <p style="margin-top:12px">Preview only: its buttons do nothing.</p></div></div>
 <footer><button id="save" class="go" disabled>Save</button><span id="msg" role="status">No changes yet</span></footer>
@@ -126,7 +128,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
     const set = (k, v) => { delete b.open; delete b.keys; delete b.system; b[k] = v; done(); };
     const type = el('select', { onchange() { const t = type.value;
       if (t === 'keep') { set(kept.k, kept.v); return inner(); }
-      set(t === 'site' ? 'open' : t === 'app' ? 'open' : t, t === 'site' ? 'https://' : t === 'keys' ? 'ctrl+c' : t === 'system' ? 'lock' : ''); inner(); } });
+      set(t === 'site' ? 'open' : t === 'app' ? 'open' : t, t === 'site' ? 'https://' : t === 'keys' ? (s.mac ? 'cmd+c' : 'ctrl+c') : t === 'system' ? 'lock' : ''); inner(); } });
     const preset = k => s.phoneKeys.some(p => p[1] === k);
     // On a phone, something only the PC may set up can be kept but not edited.
     const kept = PHONE && (kind(b) === 'keys' ? !preset(b.keys) : kind(b) === 'open' && !/^https?:/.test(b.open) && !apps.some(a => a.open === b.open)) && b.open !== ''
@@ -141,16 +143,16 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
         const p = el('select', { onchange() { if (!p.value) return; if (!b.label) label.value = b.label = p.selectedOptions[0].textContent.slice(0, 24); t.value = p.value; set('open', p.value); } }, el('option', { value: '', textContent: apps.length ? 'Choose an installed app' : 'No app list yet, reopen this in a moment' }));
         apps.forEach(a => p.append(el('option', { value: a.open, textContent: a.name }))); if (apps.some(a => a.open === b.open)) p.value = b.open;
         const t = el('input', { type: 'text', value: b.open, oninput() { set('open', t.value.trim()); } });
-        box.append(field('App', p)); if (!PHONE) box.append(field('Or a file or folder', t, 'In File Explorer, right-click the file or folder, choose Copy as path (Copier en tant que chemin d’accès), and paste it here.'));
+        box.append(field('App', p)); if (!PHONE) box.append(field('Or a file or folder', t, s.mac ? 'In Finder, right-click the file or folder, hold Option, choose Copy as Pathname, and paste it here.' : 'In File Explorer, right-click the file or folder, choose Copy as path (Copier en tant que chemin d’accès), and paste it here.'));
       }
       if (type.value === 'keys' && PHONE) {
         const k = el('select', { onchange() { set('keys', k.value); } }); s.phoneKeys.forEach(([n, v]) => k.append(el('option', { value: v, textContent: n + ' (' + v + ')' })));
         k.value = b.keys; box.append(field('Shortcut', k, 'You can set up other key combinations on the PC.'));
       } else if (type.value === 'keys') {
         const parts = b.keys.split('+'), row = el('div', { style: 'margin-top:14px' });
-        const key = el('select'); KEYS.forEach(k => key.append(el('option', { value: k, textContent: k.length === 1 ? k.toUpperCase() : k })));
+        const key = el('select'); KEYS.filter(k => !s.mac || k !== 'printscreen').forEach(k => key.append(el('option', { value: k, textContent: k.length === 1 ? k.toUpperCase() : k })));
         key.value = parts[parts.length - 1];
-        const mods = ['ctrl', 'shift', 'alt', 'win'].map(m => { const c = el('input', { type: 'checkbox', checked: parts.includes(m) }); c.dataset.m = m; row.append(el('label', { className: 'in' }, c, m[0].toUpperCase() + m.slice(1))); return c; });
+        const mods = (s.mac ? ['cmd', 'shift', 'alt', 'ctrl'] : ['ctrl', 'shift', 'alt', 'win']).map(m => { const c = el('input', { type: 'checkbox', checked: parts.includes(m) }); c.dataset.m = m; row.append(el('label', { className: 'in' }, c, s.mac && m === 'alt' ? 'Option' : m[0].toUpperCase() + m.slice(1))); return c; });
         const upd = () => set('keys', mods.filter(c => c.checked).map(c => c.dataset.m).concat(key.value).join('+'));
         mods.forEach(c => c.onchange = upd); key.onchange = upd; box.append(row, field('Key', key));
       }
@@ -162,9 +164,9 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
     function paint() { icons.replaceChildren(...ICON_NAMES.map(n => { const x = el('button', { type: 'button', title: n, onclick() { b.icon = n; emoji.value = ''; paint(); done(); } }); x.innerHTML = iconHTML(n); x.setAttribute('aria-label', n + ' icon'); x.setAttribute('aria-pressed', b.icon === n); return x; })); }
     paint();
     const note = el('small');
-    const tryit = el('button', { textContent: 'Try it now', async onclick() { try { await api('/api/try', b); note.textContent = 'Sent to Windows.'; } catch (e) { note.textContent = e.message; } } });
+    const tryit = el('button', { textContent: 'Try it now', async onclick() { try { await api('/api/try', b); note.textContent = 'Sent.'; } catch (e) { note.textContent = e.message; } } });
     const del = el('button', { textContent: 'Delete', disabled: s.buttons.length < 2, onclick() { s.buttons.splice(i, 1); open = -1; list(); changed(); } });
-    f.append(field('Name', label), field('What it does', type), box, el('label', { textContent: 'Icon' }), icons, field('Or an emoji', emoji, PHONE ? '' : 'Press Windows + . to choose one.'), el('div', { className: 'end' }, tryit, del), note);
+    f.append(field('Name', label), field('What it does', type), box, el('label', { textContent: 'Icon' }), icons, field('Or an emoji', emoji, PHONE ? '' : s.mac ? 'Press Control + Command + Space to choose one.' : 'Press Windows + . to choose one.'), el('div', { className: 'end' }, tryit, del), note);
     return f;
   }
   function calnote() {
@@ -174,6 +176,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
   }
   $('add').onclick = () => { s.buttons.push({ label: '', icon: 'app', open: 'https://' }); open = s.buttons.length - 1; list(); changed(); $('list').lastChild.scrollIntoView({ block: 'center' }); $('list').lastChild.querySelector('input').focus(); };
   $('h24').onchange = e => { s.clock24h = e.target.checked; changed(); };
+  $('ms').onchange = e => { s.mac.start = e.target.checked; changed(); };
   $('pe').onchange = e => { s.phoneSettings = e.target.checked; changed(); };
   $('city').oninput = e => { s.city = e.target.value; changed(); };
   $('cal').oninput = e => { cal = e.target.value.trim() || null; calnote(); changed(); };
@@ -196,7 +199,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
       const n = s.buttons.findIndex(b => !b.label.trim() || !b[kind(b)] || b.open === 'https://');
       if (n >= 0) { open = n; list(); $('list').children[n].scrollIntoView({ block: 'center' }); throw Error('This shortcut needs a name and something to do.'); }
       if (s.template === 'photo' && !s.background) throw Error('Choose a background picture first.');
-      await api('/api/save', { buttons: s.buttons, template: s.template, dim: s.dim, city: s.city, clock24h: s.clock24h, calendar: cal, phoneSettings: s.phoneSettings });
+      await api('/api/save', { buttons: s.buttons, template: s.template, dim: s.dim, city: s.city, clock24h: s.clock24h, calendar: cal, phoneSettings: s.phoneSettings, ...(s.mac && !PHONE ? { startWithMac: s.mac.start } : {}) });
       if (cal !== null) { s.calendarSet = !!cal; cal = null; $('cal').value = ''; calnote(); }
       dirty = false; say(PHONE ? 'Saved.' : 'Saved. Your phone updates within about 10 seconds.');
     } catch (e) { say(e.message, true); $('save').disabled = false; }
@@ -209,6 +212,10 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
   addEventListener('resize', size);
   (async () => {
     try { s = await api('/api/settings'); } catch (e) { return say(e.message, true); }
+    if (s.mac) {
+      $('macbox').hidden = false; $('ms').checked = s.mac.start;
+      $('mk').textContent = s.mac.keys ? 'Keyboard shortcuts are allowed.' : 'To use keyboard shortcuts, open System Settings, then Privacy & Security, then Accessibility, and turn on DeskPanel.';
+    }
     $('pe').checked = s.phoneSettings;
     looks(); list(); calnote(); $('h24').checked = s.clock24h; $('city').value = s.city; $('dim').value = s.dim; $('dimv').textContent = s.dim + '%';
     $('prev').onload = preview; $('prev').src = '/?preview#' + KEY; size();

@@ -1,20 +1,22 @@
-"""DeskPanel: turns a phone on your Wi-Fi into a touch panel for this PC."""
-import hmac, io, ipaddress, json, os, secrets, shutil, socket, sys, threading, time
+"""DeskPanel: turns a phone on your Wi-Fi into a touch panel for this computer."""
+import hmac, io, ipaddress, json, os, re, secrets, shutil, socket, socketserver, sys, threading, time
 import urllib.parse, urllib.request, webbrowser
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent            # the program's own files
-FROZEN = getattr(sys, "frozen", False)              # True in the installed Windows version
+FROZEN = getattr(sys, "frozen", False)              # True in the installed version
 if os.environ.get("DESKPANEL_DATA"):
     DATA = Path(os.environ["DESKPANEL_DATA"])
 elif FROZEN and sys.platform == "win32":
     DATA = Path(os.environ["APPDATA"]) / "DeskPanel"    # kept when DeskPanel is updated
+elif FROZEN and sys.platform == "darwin":
+    DATA = Path.home() / "Library/Application Support/DeskPanel"
 else:
     DATA = ROOT
 DATA.mkdir(parents=True, exist_ok=True)
-if sys.stdout is None or sys.stderr is None:      # started without a window: keep notes in a file
+if sys.stdout is None or sys.stderr is None or (FROZEN and sys.platform == "darwin"):      # started without a window: keep notes in a file
     LOG = DATA / "deskpanel.log"
     _big = LOG.exists() and LOG.stat().st_size > 200_000
     sys.stdout = sys.stderr = open(LOG, "w" if _big else "a", encoding="utf-8", buffering=1)
@@ -23,7 +25,7 @@ if sys.stdout is None or sys.stderr is None:      # started without a window: ke
 import actions, tray
 from sound import Sound
 
-VERSION = 5      # phones reload themselves when this changes
+VERSION = 6      # phones reload themselves when this changes
 
 CONFIG, TOKEN = DATA / "config.json", DATA / "pairing-key.txt"
 PHOTO = DATA / "background.jpg"
@@ -41,7 +43,7 @@ STATIC = {
 
 def bring_old_settings():
     """The first time the installed version runs, copies settings from the older folder version."""
-    if not FROZEN or CONFIG.exists() or TOKEN.exists():
+    if not (FROZEN and actions.WIN) or CONFIG.exists() or TOKEN.exists():
         return
     home = Path.home()
     for base in (home / "Documents", home / "OneDrive" / "Documents", home / "Desktop", home / "Downloads"):
@@ -58,7 +60,7 @@ class Config:
     """Re-reads config.json when it changes, keeping the last good version."""
     def __init__(self):
         if not CONFIG.exists():
-            shutil.copy(ROOT / "config.default.json", CONFIG)
+            shutil.copy(ROOT / ("config.mac.json" if actions.MAC else "config.default.json"), CONFIG)
         self.lock, self.mtime, self.data = threading.Lock(), None, {}
         self.get()
         if not self.data:
@@ -214,6 +216,20 @@ PHONE_KEYS = [["Copy", "ctrl+c"], ["Paste", "ctrl+v"], ["Cut", "ctrl+x"], ["Undo
               ["Select all", "ctrl+a"], ["Switch window", "alt+tab"], ["Close tab", "ctrl+w"], ["New tab", "ctrl+t"],
               ["Next slide", "right"], ["Previous slide", "left"], ["Start slideshow", "f5"], ["Leave slideshow", "esc"],
               ["Show desktop", "win+d"], ["Task view", "win+tab"], ["Screenshot", "win+shift+s"]]
+if actions.MAC:
+    PHONE_KEYS = [["Copy", "cmd+c"], ["Paste", "cmd+v"], ["Cut", "cmd+x"], ["Undo", "cmd+z"], ["Save", "cmd+s"],
+                  ["Select all", "cmd+a"], ["Switch app", "cmd+tab"], ["Close tab", "cmd+w"], ["New tab", "cmd+t"],
+                  ["Next slide", "right"], ["Previous slide", "left"], ["Leave slideshow", "esc"],
+                  ["Mission Control", "ctrl+up"]]
+
+
+def for_mac(text):
+    """The pages say PC. On a Mac they say Mac."""
+    return re.sub(r"\bPC\b", "Mac", text) if actions.MAC else text
+
+
+def why(e, otherwise):
+    return str(e) if isinstance(e, actions.Blocked) else for_mac(otherwise)
 
 
 def does(b):
@@ -311,7 +327,10 @@ def make_handler(cfg, feeds, sound, token, port):
                 return self.reply(403, {"error": "host"})
             if path in STATIC:
                 name, kind = STATIC[path]
-                return self.reply(200, (ROOT / "web" / name).read_bytes(), kind)
+                body = (ROOT / "web" / name).read_bytes()
+                if name == "app.js":
+                    body = for_mac(body.decode()).encode()
+                return self.reply(200, body, kind)
             if path == "/edit":
                 return self.edit()
             if path == "/pair" and self.on_this_pc():
@@ -329,7 +348,9 @@ def make_handler(cfg, feeds, sound, token, port):
                     "dim": c.get("background_dim", 40), "background": photo_id(),
                     "city": c.get("city", ""), "clock24h": c.get("clock_24h", True),
                     "calendarSet": bool(c.get("calendar_url", "").strip()),
-                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS})
+                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS,
+                    "mac": {"start": actions.mac.starts_with_mac(), "keys": actions.mac.may_press_keys()}
+                    if actions.MAC else None})
             if path not in ("/api/panel", "/api/sound", "/api/background"):
                 return self.reply(404, {"error": "not found"})
             if not self.authed():
@@ -380,7 +401,7 @@ def make_handler(cfg, feeds, sound, token, port):
                 return self.reply(400, {"error": "Unknown action"})
             except OSError as e:
                 print(f"Action failed: {e}")
-                return self.reply(500, {"error": "Your PC couldn't open that"})
+                return self.reply(500, {"error": why(e, "Your PC couldn't do that")})
             self.reply(200, {"ok": True})
 
         def change(self):
@@ -413,6 +434,8 @@ def make_handler(cfg, feeds, sound, token, port):
                     new = clean_settings(msg)
                     if pc:
                         new["phone_settings"] = bool(msg.get("phoneSettings", True))
+                        if actions.MAC and "startWithMac" in msg:
+                            actions.mac.set_starts_with_mac(bool(msg["startWithMac"]))
                     else:
                         new.pop("calendar_url", None)       # private: only set on the PC
                         for b in new["buttons"]:
@@ -420,13 +443,13 @@ def make_handler(cfg, feeds, sound, token, port):
                     cfg.save(new)
             except OSError as e:
                 print(f"Settings page: {e}")
-                return self.reply(500, {"error": "Windows couldn't do that. Check the app, address or path."})
+                return self.reply(500, {"error": why(e, "Your PC couldn't do that. Check the app, address or path.")})
             except (ValueError, KeyError, TypeError, StopIteration) as e:
                 return self.reply(400, {"error": str(e) or "Something is missing"})
             self.reply(200, {"ok": True})
 
         def edit(self):
-            html = (ROOT / "web" / "edit.html").read_text("utf-8")
+            html = for_mac((ROOT / "web" / "edit.html").read_text("utf-8"))
             pc = self.on_this_pc()      # a phone gets the same page without the keys
             html = html.replace("{{EDIT}}", edit_key if pc else "").replace("{{KEY}}", token if pc else "")
             self.reply(200, html.encode(), "text/html; charset=utf-8")
@@ -441,7 +464,7 @@ def make_handler(cfg, feeds, sound, token, port):
             svg = io.BytesIO()
             segno.make(base + "#" + token).save(svg, kind="svg", scale=7, border=3,
                                                  light="white", xmldecl=False)
-            html = (ROOT / "web" / "pair.html").read_text("utf-8")
+            html = for_mac((ROOT / "web" / "pair.html").read_text("utf-8"))
             html = html.replace("{{QR}}", svg.getvalue().decode())
             html = html.replace("{{URL}}", base + "#" + token)
             html = html.replace("{{OTHER}}", f"<p>Phone can't connect? Try another address of this PC: {others}</p>" if others else "")
@@ -453,6 +476,10 @@ def make_handler(cfg, feeds, sound, token, port):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"   # on Windows it allows two copies
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)    # skips a name lookup that can take long on a Mac
+        self.server_name, self.server_port = "localhost", self.server_address[1]
 
 
 def already_running(port):
@@ -482,7 +509,10 @@ def main():
     print(f"\nDeskPanel is running.\nChange shortcuts and templates: http://127.0.0.1:{port}/edit\nPair a phone: {pair}\n")
     if new and "--no-browser" not in sys.argv:
         webbrowser.open(pair)
-    hide_icon = tray.start(port, lambda: threading.Thread(target=srv.shutdown, daemon=True).start())
+    stop = lambda: threading.Thread(target=srv.shutdown, daemon=True).start()
+    if actions.MAC:
+        return tray.run_on_mac(port, stop, srv.serve_forever)
+    hide_icon = tray.start(port, stop)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

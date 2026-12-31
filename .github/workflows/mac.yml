@@ -1,0 +1,89 @@
+# Builds DeskPanel for Mac and tests it, once for each kind of Mac.
+# Publishing a release attaches both files to it.
+name: Mac app
+
+on:
+  push:
+    branches: ["**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, name: AppleSilicon }
+          - { runner: macos-15-intel, name: Intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the components
+        run: python -m pip install -r pc/requirements.txt pyinstaller
+
+      - name: Build the app
+        run: |
+          python -m PyInstaller --noconfirm --windowed --name DeskPanel --icon installer/DeskPanel-mac.png \
+            --osx-bundle-identifier io.github.aminetougui9.deskpanel \
+            --add-data "pc/web:web" --add-data "pc/config.mac.json:." \
+            --hidden-import pystray._darwin --collect-data tzdata pc/server.py
+          python - <<'PY'
+          import os, plistlib
+          p = "dist/DeskPanel.app/Contents/Info.plist"
+          with open(p, "rb") as f:
+              info = plistlib.load(f)
+          tag = os.environ["GITHUB_REF_NAME"].lstrip("v") if os.environ["GITHUB_REF_TYPE"] == "tag" else "0.0"
+          info.update(LSUIElement=True, LSMinimumSystemVersion="12.0", CFBundleShortVersionString=tag, CFBundleVersion=tag,
+                      NSAppleEventsUsageDescription="DeskPanel shows the current song, controls your music and presses the keyboard shortcuts you set up.")
+          with open(p, "wb") as f:
+              plistlib.dump(info, f)
+          PY
+          codesign --force --deep --sign - dist/DeskPanel.app
+          codesign --verify --deep --strict dist/DeskPanel.app
+
+      - name: Test the app
+        run: python tests/check_app.py dist/DeskPanel.app/Contents/MacOS/DeskPanel
+
+      - name: Make the download and test it
+        run: |
+          mkdir dmg && cp -R dist/DeskPanel.app dmg/ && ln -s /Applications dmg/Applications
+          for try in 1 2 3; do
+            hdiutil create -volname DeskPanel -srcfolder dmg -ov -format UDZO "dist/DeskPanel-Mac-${{ matrix.name }}.dmg" && break
+            sleep 5
+          done
+          hdiutil attach "dist/DeskPanel-Mac-${{ matrix.name }}.dmg" -mountpoint /tmp/deskpanel
+          cp -R /tmp/deskpanel/DeskPanel.app /Applications/
+          hdiutil detach /tmp/deskpanel
+          codesign --verify --deep --strict /Applications/DeskPanel.app
+          python tests/check_app.py /Applications/DeskPanel.app/Contents/MacOS/DeskPanel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskPanel-Mac-${{ matrix.name }}
+          path: dist/DeskPanel-Mac-${{ matrix.name }}.dmg
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: DeskPanel-Mac-*
+          merge-multiple: true
+      - run: gh release upload "$TAG" DeskPanel-Mac-*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

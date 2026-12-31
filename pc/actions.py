@@ -1,7 +1,7 @@
-"""Everything the panel can do to this PC. On other systems it only prints."""
+"""Everything the panel can do to this computer. mac.py has the Mac side. On Linux it only prints."""
 import json, os, subprocess, sys, time
 
-WIN = sys.platform == "win32"
+WIN, MAC = sys.platform == "win32", sys.platform == "darwin"
 KEYS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B, "tab": 0x09, "enter": 0x0D,
         "esc": 0x1B, "space": 0x20, "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
         "delete": 0x2E, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
@@ -20,7 +20,17 @@ if WIN:
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
 
+if MAC:
+    import mac
+    Blocked = mac.Blocked
+else:
+    class Blocked(OSError):
+        """Only used on a Mac."""
+
+
 def parse_keys(combo):
+    if MAC:
+        return mac.parse_keys(combo)
     try:
         return [KEYS[k.strip().lower()] for k in combo.split("+")]
     except KeyError as e:
@@ -52,7 +62,9 @@ def installed_apps():
 
 
 def find_apps():
-    """Name and address of every app in the Start menu, for the settings page."""
+    """Name and address of every installed app, for the settings page."""
+    if MAC:
+        return mac.apps()
     if not WIN:
         return [{"name": "Example App", "open": "shell:AppsFolder\\Example.App"}]
     script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
@@ -80,11 +92,16 @@ def press(codes):
 
 
 def media(name):
+    if MAC and name in MEDIA:
+        return mac.media(name)
     press([MEDIA[name]])
 
 
 def run(b):
-    if "keys" in b:
+    if MAC:
+        kind = next(k for k in ("open", "keys", "system") if k in b)
+        {"open": mac.open_it, "keys": mac.press, "system": mac.system}[kind](b[kind])
+    elif "keys" in b:
         press(parse_keys(b["keys"]))
     elif "open" in b:
         if WIN:

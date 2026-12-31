@@ -1,4 +1,4 @@
-"""Song title and volume level, read from Windows on one background thread.
+"""Song title and volume level, read in the background.
 
 If either part is unavailable the panel simply hides it; the media keys still work.
 """
@@ -11,8 +11,13 @@ class Sound:
         self._jobs, self._warned = queue.Queue(), set()
         if sys.platform == "win32":
             threading.Thread(target=self._run, daemon=True).start()
+        elif sys.platform == "darwin":
+            self._asked = 0
+            threading.Thread(target=self._run_mac_volume, daemon=True).start()
+            threading.Thread(target=self._run_mac_song, daemon=True).start()
 
     def state(self):
+        self._asked = time.monotonic()
         return {"song": self.song, "volume": self.volume}
 
     def set_volume(self, level):
@@ -27,6 +32,43 @@ class Sound:
         if what not in self._warned:
             self._warned.add(what)
             print(f"{what} unavailable: {type(e).__name__}: {e}")
+
+    def _phone_is_looking(self):
+        """Reading these on a Mac starts a small program, so rest while no phone is connected."""
+        return self._asked and time.monotonic() - self._asked < 15
+
+    def _run_mac_volume(self):
+        import mac
+        while True:
+            level = None
+            try:
+                level = self._jobs.get(timeout=2)
+                while True:
+                    newer = self._jobs.get_nowait()
+                    level = newer if newer is not None else level
+            except queue.Empty:
+                pass
+            try:
+                if level is not None:
+                    mac.set_volume(level)
+                if level is not None or self._phone_is_looking():
+                    self.volume = mac.volume()
+            except Exception as e:
+                self.volume = None
+                self._warn("Volume level", e)
+
+    def _run_mac_song(self):
+        import mac
+        while True:
+            time.sleep(2)
+            if not self._phone_is_looking():
+                continue
+            try:
+                self.song = mac.song()
+            except Exception as e:
+                self.song = None
+                self._warn("Song title", e)
+                time.sleep(10)
 
     def _run(self):
         sys.coinit_flags = 0        # both libraries share this multithreaded apartment

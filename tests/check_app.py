@@ -53,6 +53,25 @@ try:
         seen = subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower()
         expect("opens an app", status == 200 and "notepad" in seen, body.decode())
         expect("volume key", call("/api/media", {"action": "mute"}, X_Panel_Key=key)[0] == 200)
+    if sys.platform == "darwin":
+        expect("speaks Mac", b"PC" not in call("/pair")[1].split(b"</svg>")[-1] and s["mac"] is not None, str(s["mac"]))
+        status, body = call("/api/try", {"label": "x", "open": "/System/Applications/Calculator.app"}, X_Edit_Key=edit)
+        time.sleep(5)
+        seen = subprocess.run(["pgrep", "-x", "Calculator"], capture_output=True).returncode == 0
+        expect("opens an app", status == 200 and seen, body.decode())
+        expect("refuses a missing app", call("/api/try", {"label": "x", "open": "/nope.app"}, X_Edit_Key=edit)[0] == 500)
+        print("     key press:", call("/api/try", {"label": "x", "keys": "cmd+c"}, X_Edit_Key=edit))
+        expect("refuses a bad shortcut", call("/api/try", {"label": "x", "keys": "win+q"}, X_Edit_Key=edit)[0] == 400)
+        call("/api/sound", X_Panel_Key=key)
+        time.sleep(4)
+        now = json.loads(call("/api/sound", X_Panel_Key=key)[1])["volume"]
+        if now:
+            call("/api/volume", {"level": 37}, X_Panel_Key=key)
+            time.sleep(3)
+            now = json.loads(call("/api/sound", X_Panel_Key=key)[1])["volume"]
+            expect("volume slider", abs(now["level"] - 37) <= 3, str(now))
+        else:
+            print("     no volume control on this machine")
     expect("stop", call("/api/stop", {}, X_Edit_Key=edit)[0] == 200)
     try:
         app.wait(15)
@@ -66,6 +85,6 @@ finally:
     text = log.read_text("utf-8") if log.exists() else ""
     print("--- deskpanel.log ---\n" + text)
 expect("nothing missing from the build", not re.search("ModuleNotFoundError|ImportError|No module", text))
-if sys.platform == "win32":
+if sys.platform != "linux":
     expect("tray icon", "Tray icon not available" not in text)
 sys.exit(1 if failed else 0)
