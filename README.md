@@ -21,7 +21,7 @@ No account and no cloud service. The phone talks directly to your PC.
 2. Windows may say it doesn't recognize the app, because the installer isn't signed. If you downloaded it from this page, click **More info**, then **Run anyway**.
 3. If Windows Firewall asks, allow **Private networks** only.
 
-A page with a pairing code opens in your browser. You can return to it at `http://127.0.0.1:8770/pair`.
+DeskPanel opens and shows a pairing code. To see it again, right-click the DeskPanel icon next to the clock and choose **Pair a phone**.
 
 To update, run the newer installer. Your settings are kept.
 

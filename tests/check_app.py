@@ -23,7 +23,7 @@ def expect(name, ok, detail=""):
 
 
 failed = []
-app = subprocess.Popen([exe, "--no-browser"], env={**os.environ, "DESKPANEL_DATA": str(data)})
+app = subprocess.Popen([exe, "--no-browser"], env={**os.environ, "DESKPANEL_DATA": str(data), **({"SSL_CERT_FILE": "/none"} if sys.platform == "darwin" else {})})
 try:
     for _ in range(60):
         try:
@@ -41,6 +41,7 @@ try:
     expect("refuses a wrong key", call("/api/panel", X_Panel_Key="nope")[0] == 401)
     status, body = call("/api/panel", X_Panel_Key=key)
     expect("panel data", status == 200 and len(json.loads(body)["buttons"]) == 12)
+    expect("weather", json.loads(body)["weather"] is not None or sys.platform == "linux")
     print("     weather:", json.loads(body)["weather"], "| sound:", call("/api/sound", X_Panel_Key=key)[1].decode())
     apps = json.loads(call("/api/apps", X_Edit_Key=edit)[1])
     expect("installed apps", len(apps) > 0, f"({len(apps)} found)")
@@ -72,6 +73,19 @@ try:
             expect("volume slider", abs(now["level"] - 37) <= 3, str(now))
         else:
             print("     no volume control on this machine")
+    expect("websites can't open the window", call("/api/show", {"path": "/edit"})[0] == 403)
+    if sys.platform != "linux":
+        before = json.loads(call("/api/window?after=-1")[1])["count"]
+        expect("asks for its window", call("/api/show", {"path": "/edit"}, X_DeskPanel="1")[0] == 200)
+        for _ in range(40):
+            time.sleep(1)
+            state = json.loads(call("/api/settings", X_Edit_Key=edit)[1])
+            if state.get("windowLoaded"):
+                break
+        expect("its own window shows the settings", bool(state.get("windowLoaded")), str(before))
+        call("/api/show", {"path": "/pair"}, X_DeskPanel="1")
+        time.sleep(4)
+        expect("still running with a window", call("/")[0] == 200)
     expect("stop", call("/api/stop", {}, X_Edit_Key=edit)[0] == 200)
     try:
         app.wait(15)
@@ -84,6 +98,7 @@ finally:
     log = data / "deskpanel.log"
     text = log.read_text("utf-8") if log.exists() else ""
     print("--- deskpanel.log ---\n" + text)
+expect("window component", "Window not available" not in text)
 expect("nothing missing from the build", not re.search("ModuleNotFoundError|ImportError|No module", text))
 if sys.platform != "linux":
     expect("tray icon", "Tray icon not available" not in text)

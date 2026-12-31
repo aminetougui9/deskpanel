@@ -43,7 +43,7 @@ Source: "..\dist\DeskPanel\*"; DestDir: "{app}"; Flags: recursesubdirs ignorever
 [Icons]
 Name: "{autoprograms}\DeskPanel"; Filename: "{app}\DeskPanel.exe"
 Name: "{autodesktop}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Tasks: desktopicon
-Name: "{userstartup}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Tasks: autostart
+Name: "{userstartup}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Parameters: "--background"; Tasks: autostart
 
 [Run]
 Filename: "{app}\DeskPanel.exe"; Description: "{cm:LaunchProgram,DeskPanel}"; Flags: nowait postinstall skipifsilent

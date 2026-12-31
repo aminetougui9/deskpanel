@@ -1,0 +1,3 @@
+# Only for the installed versions: DeskPanel's own window, and trusted websites for the Mac app.
+pywebview>=5
+certifi

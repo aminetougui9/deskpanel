@@ -1,24 +1,22 @@
 """The DeskPanel icon next to the clock, on Windows and Mac."""
-import webbrowser
 from pathlib import Path
 
 
-def make(port, stop):
+def make(win, stop):
     import pystray
     from PIL import Image
-    page = f"http://127.0.0.1:{port}"
     return pystray.Icon("DeskPanel", Image.open(Path(__file__).parent / "web" / "icon.png"),
                         "DeskPanel is running", pystray.Menu(
-        pystray.MenuItem("Settings", lambda: webbrowser.open(page + "/edit"), default=True),
-        pystray.MenuItem("Pair a phone", lambda: webbrowser.open(page + "/pair")),
+        pystray.MenuItem("Settings", lambda: win.show("/edit"), default=True),
+        pystray.MenuItem("Pair a phone", lambda: win.show("/pair")),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Stop DeskPanel", lambda: stop())))
 
 
-def start(port, stop):
+def start(win, stop):
     """Shows the icon. Returns a function that removes it."""
     try:
-        icon = make(port, stop)
+        icon = make(win, stop)
         icon.run_detached()
         return icon.stop
     except Exception as e:      # the panel works without it
@@ -26,12 +24,21 @@ def start(port, stop):
         return lambda: None
 
 
-def run_on_mac(port, stop, serve):
+def run_on_mac(win, stop, serve):
     """A Mac only allows the icon on the main thread, so there the server gets the other one."""
     import os, threading
     try:
+        import AppKit
         from PyObjCTools import AppHelper
-        icon = make(port, stop)
+
+        class DeskPanelDelegate(AppKit.NSObject):
+            def applicationShouldHandleReopen_hasVisibleWindows_(self, app, visible):
+                win.show("/edit")       # DeskPanel opened again from Applications
+                return False
+
+        delegate = DeskPanelDelegate.alloc().init()
+        icon = make(win, stop)
+        AppKit.NSApplication.sharedApplication().setDelegate_(delegate)
     except Exception as e:
         print(f"Tray icon not available: {type(e).__name__}: {e}")
         return serve()

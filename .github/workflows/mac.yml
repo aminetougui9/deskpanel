@@ -33,14 +33,14 @@ jobs:
           ls wheels
           delocate-merge wheels/*x86_64.whl wheels/*arm64.whl -w joined
           python -m pip install joined/*.whl
-          python -m pip install -r pc/requirements.txt
+          python -m pip install -r pc/requirements.txt -r pc/requirements-app.txt
 
       - name: Build the app
         run: |
           python -m PyInstaller --noconfirm --windowed --name DeskPanel --icon installer/DeskPanel-mac.png \
             --target-arch universal2 --osx-bundle-identifier io.github.aminetougui9.deskpanel \
             --add-data "pc/web:web" --add-data "pc/config.mac.json:." \
-            --hidden-import pystray._darwin --collect-data tzdata pc/server.py
+            --hidden-import pystray._darwin --collect-data tzdata --collect-data certifi --collect-data webview pc/server.py
           python - <<'PY'
           import os, plistlib
           p = "dist/DeskPanel.app/Contents/Info.plist"
@@ -48,6 +48,7 @@ jobs:
               info = plistlib.load(f)
           tag = os.environ["GITHUB_REF_NAME"].lstrip("v") if os.environ["GITHUB_REF_TYPE"] == "tag" else "0.0"
           info.update(LSUIElement=True, LSMinimumSystemVersion="12.0", CFBundleShortVersionString=tag, CFBundleVersion=tag,
+                      NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
                       NSAppleEventsUsageDescription="DeskPanel shows the current song, controls your music and presses the keyboard shortcuts you set up.")
           with open(p, "wb") as f:
               plistlib.dump(info, f)

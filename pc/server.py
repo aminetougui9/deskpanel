@@ -1,6 +1,6 @@
 """DeskPanel: turns a phone on your Wi-Fi into a touch panel for this computer."""
-import hmac, io, ipaddress, json, os, re, secrets, shutil, socket, socketserver, subprocess, sys, threading, time
-import urllib.parse, urllib.request, webbrowser
+import hmac, io, ipaddress, json, os, re, secrets, shutil, socket, socketserver, ssl, subprocess, sys, threading, time
+import urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,10 +22,10 @@ if sys.stdout is None or sys.stderr is None or (FROZEN and sys.platform == "darw
     sys.stdout = sys.stderr = open(LOG, "w" if _big else "a", encoding="utf-8", buffering=1)
     print(f"\n--- {datetime.now():%Y-%m-%d %H:%M} ---")
 
-import actions, tray
+import actions, tray, window
 from sound import Sound
 
-VERSION = 6      # phones reload themselves when this changes
+VERSION = 7      # phones reload themselves when this changes
 
 CONFIG, TOKEN = DATA / "config.json", DATA / "pairing-key.txt"
 PHOTO = DATA / "background.jpg"
@@ -97,9 +97,18 @@ class Config:
             return self.data
 
 
+def certificates():
+    """A Mac app has to bring the list of trusted websites itself. Windows has its own."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return None
+
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "DeskPanel"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with urllib.request.urlopen(req, timeout=15, context=certificates()) as r:
         return r.read()
 
 
@@ -284,7 +293,7 @@ def host_ok(header):
         return host == "localhost"
 
 
-def make_handler(cfg, feeds, sound, token, port):
+def make_handler(cfg, feeds, sound, token, port, win=None):
     edit_key = secrets.token_urlsafe(18)    # new each start, only ever given to this PC
 
     class Handler(BaseHTTPRequestHandler):
@@ -333,6 +342,9 @@ def make_handler(cfg, feeds, sound, token, port):
                 return self.reply(200, body, kind)
             if path == "/edit":
                 return self.edit()
+            if path == "/api/window" and self.on_this_pc() and win:
+                after = self.path.partition("?after=")[2]
+                return self.reply(200, win.wait(int(after) if after.lstrip("-").isdigit() else -1))
             if path == "/pair" and self.on_this_pc():
                 return self.pair()
             if path in ("/api/settings", "/api/apps"):
@@ -348,7 +360,7 @@ def make_handler(cfg, feeds, sound, token, port):
                     "dim": c.get("background_dim", 40), "background": photo_id(),
                     "city": c.get("city", ""), "clock24h": c.get("clock_24h", True),
                     "calendarSet": bool(c.get("calendar_url", "").strip()),
-                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS,
+                    "phoneSettings": c.get("phone_settings", True), "phoneKeys": PHONE_KEYS, "windowLoaded": bool(win and win.loaded),
                     "mac": {"start": actions.mac.starts_with_mac(), "keys": actions.mac.may_press_keys()}
                     if actions.MAC else None})
             if path not in ("/api/panel", "/api/sound", "/api/background"):
@@ -375,7 +387,18 @@ def make_handler(cfg, feeds, sound, token, port):
         def do_POST(self):
             if not host_ok(self.headers.get("Host")):
                 return self.reply(403, {"error": "host"})
-            if self.path in ("/api/save", "/api/try", "/api/picture", "/api/stop"):
+            if self.path == "/api/show":        # the extra header keeps websites from doing this
+                if not (win and self.on_this_pc() and self.headers.get("X-DeskPanel")):
+                    return self.reply(403, {"error": "Only on this PC"})
+                try:
+                    path = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200)))["path"]
+                    if path not in window.PAGES:
+                        raise ValueError
+                except (ValueError, KeyError, TypeError):
+                    return self.reply(400, {"error": "Unknown page"})
+                win.show(path)
+                return self.reply(200, {"ok": True})
+            if self.path in ("/api/save", "/api/try", "/api/picture", "/api/stop", "/api/loaded"):
                 return self.change()
             if not self.authed():
                 return self.reply(401, {"error": "not paired"})
@@ -425,6 +448,10 @@ def make_handler(cfg, feeds, sound, token, port):
                     self.reply(200, {"ok": True})
                     threading.Thread(target=self.server.shutdown, daemon=True).start()
                     return
+                if self.path == "/api/loaded":
+                    if pc and win:
+                        win.loaded = True
+                    return self.reply(200, {"ok": True})
                 if self.path == "/api/try":
                     b = clean_button(msg)
                     if not pc:
@@ -492,32 +519,41 @@ def already_running(port):
 
 
 def main():
+    if "--window" in sys.argv[:-2]:
+        sys.exit(window.run(*sys.argv[-2:]))
     bring_old_settings()
     cfg = Config()
     port = int(cfg.data.get("port", 8770))
     token, new = load_token()
     try:
-        handler = make_handler(cfg, Feeds(cfg), Sound(), token, port)
+        win = window.Window(port)
+        handler = make_handler(cfg, Feeds(cfg), Sound(), token, port, win)
         srv = Server(("0.0.0.0", port), handler)
     except OSError:
         if already_running(port):       # opening it twice shows the settings
             print("DeskPanel is already running, opening its settings")
-            webbrowser.open(f"http://127.0.0.1:{port}/edit")
+            if "--background" not in sys.argv:
+                window.ask_running(port)
             return
         sys.exit(f"Another program is using port {port}. Change \"port\" in config.json.")
     pair = f"http://127.0.0.1:{port}/pair"
     print(f"\nDeskPanel is running.\nChange shortcuts and templates: http://127.0.0.1:{port}/edit\nPair a phone: {pair}\n")
-    if new and "--no-browser" not in sys.argv:
-        webbrowser.open(pair)
+    if "--no-browser" not in sys.argv and (new or "--background" not in sys.argv):
+        # Automatic start is quiet. Opened by hand, DeskPanel shows its window.
+        threading.Timer(0.5, win.show, ("/pair" if new else "/edit",)).start()
     stop = lambda: threading.Thread(target=srv.shutdown, daemon=True).start()
     if actions.MAC:
-        return tray.run_on_mac(port, stop, srv.serve_forever)
-    hide_icon = tray.start(port, stop)
+        try:
+            return tray.run_on_mac(win, stop, srv.serve_forever)
+        finally:
+            win.close()
+    hide_icon = tray.start(win, stop)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     hide_icon()
+    win.close()
 
 
 if __name__ == "__main__":

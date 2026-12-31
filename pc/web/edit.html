@@ -219,6 +219,7 @@ header a{color:var(--go);display:inline-block;padding:6px 0 10px}body.phone .onp
     $('pe').checked = s.phoneSettings;
     looks(); list(); calnote(); $('h24').checked = s.clock24h; $('city').value = s.city; $('dim').value = s.dim; $('dimv').textContent = s.dim + '%';
     $('prev').onload = preview; $('prev').src = '/?preview#' + KEY; size();
+    addEventListener('pywebviewready', () => api('/api/loaded', {}).catch(() => {})); if (window.pywebview) api('/api/loaded', {}).catch(() => {});
     try { apps = await api('/api/apps'); } catch (e) { apps = []; }
     if (!/^(text|password)$/.test(document.activeElement.type || '')) list();
   })();

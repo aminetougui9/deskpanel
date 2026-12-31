@@ -175,4 +175,4 @@ def set_starts_with_mac(on):
         raise Blocked("First move DeskPanel to your Applications folder and open it from there.")
     AGENT.parent.mkdir(parents=True, exist_ok=True)
     AGENT.write_bytes(plistlib.dumps({"Label": AGENT.stem, "RunAtLoad": True,
-                                      "ProgramArguments": ["/usr/bin/open", "-a", app]}))
+                                      "ProgramArguments": ["/usr/bin/open", "-a", app, "--args", "--background"]}))
